@@ -2,3 +2,5 @@
 export { sessionPolicy, type SessionPolicy, type SessionPolicyOptions } from "./session.js";
 export { twoFactorPolicy, type TwoFactorPolicy, type TwoFactorPolicyOptions, type TwoFactorState } from "./twoFactor.js";
 export { emailProven, isAdminEmail, linksProvingAddress, maskEmail, owesEmailVerification, parseAdminEmails, withRole, type EmailProof } from "./email.js";
+export { impersonationPolicy, type ImpersonationPolicyOptions } from "./impersonation.js";
+export { appAuthEntry, authEvents, clientAddress, type AuthCall, type AuthEventEntry, type AuthEventName, type AuthEventsOptions, type LoginMethod } from "./events.js";

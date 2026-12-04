@@ -44,3 +44,26 @@ page it claims to come from.
 | `maskEmail(email)` | `a***@example.ch` |
 
 A password sign-up with an admin's address proves nothing: grant the role once `emailProven` holds.
+
+## What an impersonating admin may do
+
+```ts
+const allowed = impersonationPolicy({ alsoAllowedPrefixes: ["/organization/"] });
+// in better-auth's `hooks.before`: refuse when the session is an impersonation and !allowed(ctx.path)
+```
+
+An allowlist: support may change the password, 2FA, linked logins and sessions; the email, another login, provider
+tokens and the admin endpoints are refused, and so is every endpoint nobody listed.
+
+## Logins and account changes for the log
+
+```ts
+const entryOf = authEvents({ changes: { "/organization/update-member-role": "auth.role.changed" } });
+
+// in better-auth's `hooks.after`
+const entry = entryOf({ path: ctx.path, callerUserId, newSession, status, code, location, ip });
+if (entry) logger.info("Auth event", entry); // { event: "auth.login", outcome: "failed", reason: "INVALID_EMAIL_OR_PASSWORD", … }
+```
+
+Succeeded or failed, with the user's id, never the email. `appAuthEntry` writes a change the app makes itself;
+`clientAddress(xForwardedFor)` reads the address the one reverse proxy in front saw.
