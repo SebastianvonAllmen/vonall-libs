@@ -1,0 +1,14 @@
+{
+	"$schema": "https://shadcn-svelte.com/schema/registry-item.json",
+	"name": "fill-form-once",
+	"title": "Fill form once",
+	"type": "registry:hook",
+	"description": "Fills an edit form from the record it edits once per record, not again on every refresh, so a refresh never replaces what is being typed.",
+	"files": [
+		{
+			"content": "import { untrack } from \"svelte\";\n\n/**\n * Fills an edit form from the record it edits once per record, not again on every refresh of\n * that record. A list is often refreshed while a form of one of its records is open (by\n * saving another form), and filling again would replace what is being typed with the stored\n * values, which then were saved instead. Call it during component initialisation.\n *\n * @param key which record is edited (e.g. its id); filling again only when it changes\n * @param fill sets the form's fields from the record\n */\nexport function fillFormOnce(key: () => unknown, fill: () => void): void {\n\tlet filledFor: { key: unknown } | null = null;\n\t$effect(() => {\n\t\tconst current = key();\n\t\tuntrack(() => {\n\t\t\tif (filledFor !== null && filledFor.key === current) return;\n\t\t\tfilledFor = { key: current };\n\t\t\tfill();\n\t\t});\n\t});\n}\n",
+			"type": "registry:hook",
+			"target": "fill-form-once.svelte.ts"
+		}
+	]
+}

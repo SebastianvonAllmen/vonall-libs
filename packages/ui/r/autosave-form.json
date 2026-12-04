@@ -1,0 +1,14 @@
+{
+	"$schema": "https://shadcn-svelte.com/schema/registry-item.json",
+	"name": "autosave-form",
+	"title": "Autosave form",
+	"type": "registry:hook",
+	"description": "An edit form that saves as it is filled in: shortly after typing stops, at once when a field is left, and when the form goes away with something still waiting.",
+	"files": [
+		{
+			"content": "/**\n * An edit form that saves as it is filled in, instead of a \"Save\" button: shortly after\n * typing stops, at once when a field is left or a choice is made, and when the form goes away\n * (a popover closed with Escape or a click outside) with something still waiting.\n *\n *   const autosave = new AutosaveForm();\n *   <div oninput={autosave.typed} onchange={autosave.left}>\n *     <form bind:this={autosave.element} {...form.enhance(({ submit }) => autosave.run(submit, hasIssues))}>\n *\n * `status` says what to show next to the close button. Call `saveOnDestroy()` during component\n * initialisation.\n */\nexport class AutosaveForm {\n\telement = $state<HTMLFormElement | null>(null);\n\tstatus = $state<\"idle\" | \"waiting\" | \"saving\" | \"saved\" | \"failed\">(\"idle\");\n\t#timer: ReturnType<typeof setTimeout> | undefined;\n\t#delay: number;\n\n\tconstructor(delayMs = 600) {\n\t\tthis.#delay = delayMs;\n\t}\n\n\t/** Saves now what the form holds */\n\tsave = () => {\n\t\tclearTimeout(this.#timer);\n\t\tthis.#timer = undefined;\n\t\tthis.element?.requestSubmit();\n\t};\n\n\t/** A field was typed in: saved once typing pauses */\n\ttyped = () => {\n\t\tthis.status = \"waiting\";\n\t\tclearTimeout(this.#timer);\n\t\tthis.#timer = setTimeout(this.save, this.#delay);\n\t};\n\n\t/** A field was left or a choice made: what waits is saved at once */\n\tleft = () => {\n\t\tif (this.#timer !== undefined) this.save();\n\t};\n\n\t/**\n\t * Runs one submission of the form and follows it in `status`. `hasIssues` says afterwards\n\t * whether the server refused a field. Rethrows nothing: a failure is the status \"failed\".\n\t */\n\trun = async (submit: () => Promise<unknown>, hasIssues: () => boolean): Promise<boolean> => {\n\t\tthis.status = \"saving\";\n\t\ttry {\n\t\t\tawait submit();\n\t\t\t// Typed on while it was saving: that is saved next\n\t\t\tif (this.#timer !== undefined) this.status = \"waiting\";\n\t\t\telse this.status = hasIssues() ? \"idle\" : \"saved\";\n\t\t\treturn !hasIssues();\n\t\t} catch {\n\t\t\tthis.status = \"failed\";\n\t\t\treturn false;\n\t\t}\n\t};\n\n\tsaveOnDestroy = () => {\n\t\t$effect(() => () => {\n\t\t\tif (this.#timer !== undefined) this.save();\n\t\t});\n\t};\n}\n",
+			"type": "registry:hook",
+			"target": "autosave-form.svelte.ts"
+		}
+	]
+}
