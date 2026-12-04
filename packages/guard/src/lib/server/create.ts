@@ -35,7 +35,9 @@ export type GuardsOptions<A> = {
 	 * addresses or ids. Inside a remote function read the path from `event.request.url`, SvelteKit refuses
 	 * `event.url` there.
 	 */
-	onRefused?: (event: RequestEvent, refusal: GuardRefusal<PermissionOf<A>>) => void;
+	// Without the permission's type, so who the request acts as is inferred from `access` alone, wherever this stands;
+	// a method, so a function that names its permissions' type fits
+	onRefused?(event: RequestEvent, refusal: GuardRefusal): void;
 };
 
 export type GuardedQuery<A> = {
