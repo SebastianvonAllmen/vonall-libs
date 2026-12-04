@@ -42,9 +42,45 @@ export const handle = ({ event, resolve }) =>
 | `missing(pool)` | at start: what the database lacks to restrict requests, or `null` |
 | `disable()` | turns the restriction off for this process (a development database without the role) |
 
-Outside `run` (start, sign-in, jobs, webhooks) queries run as the app's own database user, who owns the tables and
-is not restricted. The pool
-switches to `role` per query, so a superuser login works too.
+Outside `run` (start, sign-in, jobs, webhooks) queries run as the app's own database login, which the policies do
+not restrict.
+
+## Two logins
+
+The app must not run as a superuser or as the owner of the tables: SQL run as the app (an injection) could then
+`RESET ROLE`, switch row security off, drop the policies, create roles or run `COPY … TO PROGRAM`. So:
+
+| Login | Used by | Is |
+| --- | --- | --- |
+| the owner (`MIGRATION_DATABASE_URL`) | migrations, backups, restores | a superuser, owns the tables |
+| the app (`DATABASE_URL`) | the running app | `NOSUPERUSER`, not the owner, `BYPASSRLS`, member of `role`, rights on the rows only |
+| `role` | a signed-in user's request, per query | `NOLOGIN`, no `BYPASSRLS`: the policies apply |
+
+After every migration, as the owner:
+
+```ts
+import { loginOfUrl, setUpDatabaseRoles } from "@vonall/row-security";
+
+await setUpDatabaseRoles(ownerPool, {
+	role: "myapp_user",
+	appLogin: process.env.MIGRATION_DATABASE_URL ? loginOfUrl(process.env.DATABASE_URL) : undefined,
+});
+```
+
+It creates the role and the login, or updates them (password included), and brings both back on a restored
+database. With one URL for both it returns `"same-login"` and changes nothing.
+
+At start, the app checks what it runs as:
+
+```ts
+import { appLoginOf, tooMightyLogin } from "@vonall/row-security";
+
+const problem = tooMightyLogin(await appLoginOf(pool)); // "is a superuser and owns the tables" | null
+if (problem && !dev) throw new Error(`The app's database login ${problem}`);
+```
+
+`setUpDatabaseRoles` and the check work without row security too (leave `role` out): the login then gets no
+`BYPASSRLS`.
 
 ## The SQL
 
@@ -54,7 +90,8 @@ import { helperSql, roleSql } from "@vonall/row-security/sql";
 
 - `helperSql()` goes into one migration. It creates `app_setting(name)`, `app_can(permission)` and
   `app_protect(table, reads, writes)`.
-- `roleSql("myapp_user")` runs after every migration: it creates the role and grants it the tables, new ones included.
+- `roleSql("myapp_user")` and `appLoginSql({ role })` are what `setUpDatabaseRoles` runs, for a migration script
+  that is not Node.
 
 A table's migration then says who reads and who writes its rows:
 
@@ -89,4 +126,6 @@ A new table fails this test until its migration calls `app_protect` or the table
 - A connection is switched per query, or per transaction when checked out with `connect()`, and switched back on
   release. One that cannot be switched back is closed.
 - `run` awaits the result itself. A query only built inside and awaited outside would otherwise run unrestricted.
-- Policies do not apply to the owner of a table. Keep migrations, seeds and jobs on the owner; requests on the role.
+- Policies do not apply to the owner of a table, nor to a login with `BYPASSRLS`. Migrations and seeds run as the
+  owner, the app as its own login, requests as the role.
+- A password is part of a URL: letters and digits only spare the encoding (`openssl rand -hex 24`).

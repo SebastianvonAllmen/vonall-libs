@@ -1,6 +1,6 @@
 import { config } from "dotenv";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createRowSecurity } from "./index.js";
+import { appLoginOf, createRowSecurity, loginOfUrl, setUpDatabaseRoles, tooMightyLogin } from "./index.js";
 import { helperSql, roleSql } from "./sql.js";
 
 // The repository's .env may move the test database (tooling/db/config.ts recreates the same one before the run)
@@ -154,5 +154,93 @@ describe("the start-up check", () => {
 		} finally {
 			await offPool.end();
 		}
+	});
+});
+
+describe("the app's own login", () => {
+	// A password with what breaks naive quoting
+	const password = "p@ss'word\"1";
+	const appUrl = Object.assign(new URL(TEST_DATABASE_URL), { username: "vonall_app_login", password: encodeURIComponent(password) }).toString();
+	let app: InstanceType<typeof rls.Pool>;
+
+	beforeAll(async () => {
+		expect(loginOfUrl(appUrl)).toEqual({ login: "vonall_app_login", password });
+		expect(await setUpDatabaseRoles(pool, { role: "vonall_row_user", appLogin: loginOfUrl(appUrl) })).toBe("done");
+		app = new rls.Pool({ connectionString: appUrl, max: 2 });
+	});
+
+	afterAll(async () => {
+		await app.end();
+	});
+
+	const namesAs = async () => (await app.query<{ name: string }>("SELECT name FROM boat ORDER BY name")).rows.map((row) => row.name);
+
+	it("is neither a superuser nor the owner, unlike the login of the migrations", async () => {
+		expect(await appLoginOf(app)).toEqual({ superuser: false, ownsTables: false });
+		expect(tooMightyLogin(await appLoginOf(app))).toBeNull();
+		expect(tooMightyLogin(await appLoginOf(pool))).toBe("is a superuser and owns the tables");
+		expect(tooMightyLogin({ superuser: false, ownsTables: true })).toBe("owns the tables");
+	});
+
+	it("says the same inside a request, where the role is switched", async () => {
+		expect(await rls.run(ada, () => appLoginOf(app))).toEqual({ superuser: false, ownsTables: false });
+	});
+
+	it("sees every row outside a request and only its own inside one", async () => {
+		expect(await namesAs()).toEqual(["Albatros", "Bise"]);
+		expect(await rls.run(ada, namesAs)).toEqual(["Albatros"]);
+		expect(await rls.missing(app)).toBeNull();
+	});
+
+	it("cannot switch row security off, drop a policy, change a helper, create a role or reach the server", async () => {
+		for (const sql of [
+			"ALTER TABLE boat DISABLE ROW LEVEL SECURITY",
+			"DROP POLICY row_read ON boat",
+			"CREATE OR REPLACE FUNCTION app_can(permission text) RETURNS boolean LANGUAGE sql AS 'SELECT true'",
+			"CREATE ROLE intruder",
+			"COPY boat TO PROGRAM 'cat'",
+			"DROP TABLE boat",
+			"SET ROLE postgres",
+		]) {
+			await expect(app.query(sql), sql).rejects.toThrow(/must be owner|permission denied|must be superuser|pg_execute_server_program/);
+		}
+	});
+
+	it("gains nothing with RESET ROLE inside a request but the app's own reach", async () => {
+		await rls.run(ada, async () => {
+			const client = await app.connect();
+			try {
+				await client.query("RESET ROLE");
+				expect((await client.query<{ s: boolean }>("SELECT rolsuper AS s FROM pg_roles WHERE rolname = current_user")).rows[0].s).toBe(false);
+				await expect(client.query("ALTER TABLE boat DISABLE ROW LEVEL SECURITY")).rejects.toThrow(/must be owner/);
+			} finally {
+				client.release();
+			}
+		});
+	});
+
+	it("is set up again without harm, with a new password too", async () => {
+		expect(await setUpDatabaseRoles(pool, { role: "vonall_row_user", appLogin: loginOfUrl(appUrl) })).toBe("done");
+		expect(await namesAs()).toEqual(["Albatros", "Bise"]);
+		// Nothing of the password stays on the connection
+		expect((await pool.query<{ p: string | null }>("SELECT current_setting('app.app_password', true) AS p")).rows[0].p ?? "").toBe("");
+	});
+
+	it("reaches a table a later migration adds", async () => {
+		await pool.query("CREATE TABLE harbour (id serial PRIMARY KEY, name text)");
+		await pool.query("INSERT INTO harbour (name) VALUES ('Thun')");
+		expect((await app.query("SELECT name FROM harbour")).rows).toHaveLength(1);
+		await app.query("INSERT INTO harbour (name) VALUES ('Spiez')");
+	});
+
+	it("leaves the owner alone when the app would log in as it", async () => {
+		expect(await setUpDatabaseRoles(pool, { appLogin: loginOfUrl(TEST_DATABASE_URL) })).toBe("same-login");
+		expect((await appLoginOf(pool)).superuser).toBe(true);
+	});
+
+	it("without a role, the login gets no BYPASSRLS", async () => {
+		await setUpDatabaseRoles(pool, { appLogin: { login: "vonall_plain_login", password: "x" } });
+		const { rows } = await pool.query<{ b: boolean; s: boolean }>("SELECT rolbypassrls AS b, rolsuper AS s FROM pg_roles WHERE rolname = 'vonall_plain_login'");
+		expect(rows[0]).toEqual({ b: false, s: false });
 	});
 });

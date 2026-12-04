@@ -3,12 +3,15 @@
  *
  * Inside `run(context, fn)` every query runs as a restricted database role with the request's settings on the
  * connection (`app.user_id`, …), and the tables' policies decide which rows it reads and writes. Outside of it
- * (start, sign-in, jobs, webhooks) and inside `runAsSystem` queries run as the app's own database user, who owns the
- * tables and is not restricted. A handler that forgets a WHERE clause then returns nothing instead of everything.
+ * (start, sign-in, jobs, webhooks) and inside `runAsSystem` queries run as the app's own database login, which the
+ * policies do not restrict (BYPASSRLS) but which is neither a superuser nor the owner of the tables (login.ts). A
+ * handler that forgets a WHERE clause then returns nothing instead of everything.
  */
 import { AsyncLocalStorage } from "node:async_hooks";
 import pg from "pg";
 import { identifier } from "./sql.js";
+
+export { appLoginOf, loginOfUrl, setUpDatabaseRoles, tooMightyLogin, type AppLogin, type DatabaseRolesOptions } from "./login.js";
 
 export type RowSecurityOptions<Context> = {
 	/** The database role requests run as; `roleSql` creates it. It owns nothing and may not log in. */

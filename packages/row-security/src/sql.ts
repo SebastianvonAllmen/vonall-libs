@@ -68,3 +68,46 @@ GRANT USAGE ON SCHEMA ${s} TO ${r};
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA ${s} TO ${r};
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA ${s} TO ${r};`;
 }
+
+export type AppLoginSqlOptions = {
+	/** The role requests run as; the login becomes a member, and gets BYPASSRLS for what runs outside a request */
+	role?: string;
+	schema?: string;
+	namespace?: string;
+};
+
+/**
+ * Creates or updates the login the app runs as, with its name and password read from the settings
+ * `<namespace>.app_login` and `<namespace>.app_password` (`setUpDatabaseRoles` sets them and runs this). The login
+ * reads and writes rows, nothing else: no superuser, not the owner, so it cannot change or drop the policies, the
+ * tables or the roles. With `role` it gets BYPASSRLS, because what runs without a signed-in user (start, sign-in,
+ * jobs) reaches every row; a request switches to `role`, which has no BYPASSRLS, so the policies apply to it.
+ */
+export function appLoginSql(options: AppLoginSqlOptions = {}): string {
+	const ns = identifier(options.namespace ?? "app", "namespace");
+	const s = identifier(options.schema ?? "public", "schema");
+	const r = options.role === undefined ? null : identifier(options.role, "role");
+	return `DO $$
+DECLARE
+	app_login text := current_setting('${ns}.app_login');
+	app_password text := current_setting('${ns}.app_password');
+BEGIN
+	IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = app_login) THEN
+		EXECUTE format('CREATE ROLE %I LOGIN', app_login);
+	END IF;
+	EXECUTE format(
+		'ALTER ROLE %I WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION ${r ? "BYPASSRLS" : "NOBYPASSRLS"} PASSWORD %L',
+		app_login,
+		app_password
+	);${r ? `
+	EXECUTE format('GRANT ${r} TO %I', app_login);` : ""}
+	EXECUTE format('GRANT CONNECT ON DATABASE %I TO %I', current_database(), app_login);
+	EXECUTE format('GRANT USAGE ON SCHEMA ${s} TO %I', app_login);
+	EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA ${s} TO %I', app_login);
+	EXECUTE format('GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA ${s} TO %I', app_login);
+	-- Tables and sequences of later migrations too (running this again after them grants them anyway)
+	EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA ${s} GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO %I', app_login);
+	EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA ${s} GRANT USAGE, SELECT ON SEQUENCES TO %I', app_login);
+END
+$$;`;
+}
