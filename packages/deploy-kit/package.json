@@ -1,0 +1,46 @@
+{
+	"name": "@vonall/deploy-kit",
+	"version": "0.0.0",
+	"description": "A server that deploys itself: the newest reviewed release tag every five minutes, a nightly database dump with rotation, an encrypted backup, a restore script and a test that really restores",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/SebastianvonAllmen/vonall-libs.git",
+		"directory": "packages/deploy-kit"
+	},
+	"type": "module",
+	"scripts": {
+		"check": "tsc --noEmit -p tsconfig.json",
+		"test:unit": "vitest run",
+		"test:docker": "vitest run --config vitest.docker.config.js",
+		"build": "publint"
+	},
+	"bin": {
+		"vonall-deploy-kit": "./src/cli.js"
+	},
+	"files": [
+		"src",
+		"!src/**/*.test.*",
+		"kit",
+		"CHANGELOG.md"
+	],
+	"types": "./src/index.d.ts",
+	"exports": {
+		".": {
+			"types": "./src/index.d.ts",
+			"default": "./src/index.js"
+		}
+	},
+	"devDependencies": {
+		"@types/node": "^24.0.0",
+		"publint": "^0.3.25",
+		"typescript": "^6.0.3",
+		"vitest": "^5.0.5"
+	},
+	"engines": {
+		"node": ">=20.0.0"
+	},
+	"publishConfig": {
+		"access": "public"
+	}
+}

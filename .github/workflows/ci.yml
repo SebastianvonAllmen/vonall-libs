@@ -1,7 +1,7 @@
 name: CI
 
 # On pull requests that are ready for review (drafts are skipped; marking one ready runs it), never for docs-only
-# changes. One job: the packages are small and a second runner would cost minutes for nothing.
+# changes. One job for the packages (they are small, a second runner would cost minutes for nothing), one for deploy-kit's containers.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -48,3 +48,18 @@ jobs:
       - run: pnpm lint
       - run: pnpm test:unit
       - run: pnpm test:db
+
+  # The backup and restore round trip of deploy-kit, with real containers
+  restore:
+    name: Backup and restore round trip
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @vonall/deploy-kit test:docker

@@ -1,0 +1,84 @@
+# @vonall/deploy-kit
+
+A server that deploys itself and can be restored. For an app that runs with Docker Compose on one machine, from a
+repository that holds the compose file with pinned images.
+
+- **Deploy by tag.** Every five minutes the server fetches the tags and deploys the newest `vX.Y.Z`, if its commit is
+  on `main`: no CI job needs access to the server, and nothing runs that was not merged.
+- **Backup.** A database dump every night with rotation (7 days, 4 weeks, 3 months), and the dumps plus the files as
+  one archive encrypted with [age](https://age-encryption.org). A backup is taken before every update.
+- **Restore.** One script puts an archive back, and a test does that for real: it writes a row and a file, backs up,
+  wipes, restores and compares.
+
+The scripts are copied into your repository, because the server runs them from its checkout:
+
+```sh
+npx @vonall/deploy-kit sync     # writes scripts/ and ops/, commit them
+npx @vonall/deploy-kit check    # in CI: fails when one was changed in the repository
+```
+
+| File | What it does |
+| --- | --- |
+| `scripts/deploy.sh` | Deploys the newest release tag; logs to `var/logs/deploy/` |
+| `scripts/install-deploy-timer.sh` | Runs it every five minutes: systemd timer (user or system), else cron |
+| `scripts/restore.sh <archive> <age key>` | Puts a backup back: database and files |
+| `scripts/backup-restore-test.sh` | The round trip, for CI |
+| `ops/db-backup/backup.sh` | One dump with rotation, run inside the `db-backup` service |
+| `ops/backup/*.conf` | When archives are written and how long they are kept (yours to change) |
+
+## What your repository brings
+
+A compose file with the services the scripts talk to. `kit/compose.example.yml` in this package has them by their
+default names: `db`, `web`, `init-storage`, `db-backup`, `backup`. And in `.env`: `DB_USER` (the owner of the tables),
+`DB_PASSWORD`, `DB_NAME`, `BACKUP_AGE_PUBLIC_KEY`. The age key file itself stays off the server.
+
+`deploy-kit.conf` at the root, a shell file, for what differs from the defaults:
+
+```sh
+NAME=boat-log                    # the timer is boat-log-deploy.timer; needed by install-deploy-timer.sh
+# DEPLOY_BRANCH=main             # a tag must be on it
+# APP_SERVICES="web"             # stopped while restoring
+# DB_SERVICE=db
+# DB_BACKUP_SERVICE=db-backup
+# BACKUP_SERVICE=backup
+# BACKUP_CONF=daily.conf         # the archive taken before an update, and by the test
+# STORAGE_SERVICE=init-storage   # mounts the storage volume as root
+# STORAGE_PATH=/app/storage
+# STORAGE_MODE=777
+```
+
+## On the server
+
+```sh
+git clone <your infrastructure repository> && cd <it>
+cp .env-example .env                  # and fill it in
+scripts/install-deploy-timer.sh       # DRY_RUN=1 shows what it would install
+```
+
+From then on a release is a tag: `git tag v1.4.0 && git push --tags`. `scripts/deploy.sh` by hand deploys at once. It
+refuses a tag that is not on the branch, a checkout with local changes, and an update whose backup failed; when the
+images cannot be pulled it goes back to the tag that runs.
+
+## The round trip in CI
+
+`scripts/restore-test.env` is the throwaway `.env` of the test (`DB_USER`, `DB_NAME` and whatever your compose file
+asks for). The test adds a fresh age key, starts `db db-backup backup`, and removes everything afterwards. It refuses
+to run where a `.env` exists.
+
+```sh
+# deploy-kit.conf, optional
+# RESTORE_TEST_COMPOSE_FILE="docker-compose.local.yml:scripts/restore-test.override.yml"
+# RESTORE_TEST_SERVICES="db db-backup backup"
+# RESTORE_TEST_SCRATCH="secrets/storage_key"   # files the stack needs; written for the test, removed after
+# RESTORE_TEST_VAR="backup"                    # folders under var/ the stack writes as root
+# RESTORE_TEST_FILE_OWNER=10001                # the app's user, whose files must come back as theirs
+```
+
+`scripts/restore-test-after.sh`, when there, runs after the checks with the stack still up: for what only your stack
+has.
+
+## Changing a script
+
+Here, not in the repository that uses it: `check` fails on a local edit. `pnpm test:unit` runs `deploy.sh` against
+real git repositories with a stand-in for docker, and the rotation of the dumps; `pnpm test:docker` runs the whole
+round trip with containers.
