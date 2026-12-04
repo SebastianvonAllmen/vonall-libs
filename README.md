@@ -8,6 +8,7 @@ ADR 0005).
 | --- | --- |
 | `@vonall/messages` | `defineMessages({ en, de })`: how every package holds its strings and takes the app's locale. |
 | `@vonall/guard` | Guarded remote functions: every query, command and form says who may call it; page-load guards; safe login return paths. |
+| `@vonall/base` | Before the first feature: a structured logger, secrets from a file or the environment, retries with backoff, jobs, errors with an id. |
 | `@vonall/eslint-config` | The layers as lint rules: `.remote.ts` files export only guarded functions, queries live in repositories. |
 | `@vonall/mail` | Mail over any SMTP server (nodemailer): a `Mailer`, the builder, the mail layout. Off without an SMTP host. |
 | `@vonall/auth` | better-auth with the hooks, the `protected…`/`admin…` helpers, Einladungen, Konto, the auth pages and the settings tabs; Admin as an option. |
