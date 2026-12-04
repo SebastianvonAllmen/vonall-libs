@@ -10,6 +10,7 @@ ADR 0005).
 | `@vonall/guard` | Guarded remote functions: every query, command and form says who may call it; page-load guards; safe login return paths. |
 | `@vonall/base` | Before the first feature: a structured logger, secrets from a file or the environment, retries with backoff, jobs, errors with an id. |
 | `@vonall/row-security` | Row-level security in PostgreSQL: a `pg` pool whose connections act as the user of the request, the SQL helpers for the policies, a test that finds unprotected tables. |
+| `@vonall/storage` | Files on disk, encrypted and bound to their id; key rotation, a content check before anything is written. |
 | `@vonall/eslint-config` | The layers as lint rules: `.remote.ts` files export only guarded functions, queries live in repositories. |
 | `@vonall/mail` | Mail over any SMTP server (nodemailer): a `Mailer`, the builder, the mail layout. Off without an SMTP host. |
 | `@vonall/auth` | better-auth with the hooks, the `protected…`/`admin…` helpers, Einladungen, Konto, the auth pages and the settings tabs; Admin as an option. |
