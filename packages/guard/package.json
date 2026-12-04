@@ -1,0 +1,67 @@
+{
+	"name": "@vonall/guard",
+	"version": "0.0.0",
+	"description": "Guarded remote functions for a SvelteKit app: every query, command and form says who may call it (signed in, a permission, a platform admin, a rule per call), plus login redirects that only return to the app's own pages",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/SebastianvonAllmen/vonall-libs.git",
+		"directory": "packages/guard"
+	},
+	"type": "module",
+	"scripts": {
+		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+		"test:unit": "vitest run --project unit --passWithNoTests",
+		"test:db": "vitest run --project db --passWithNoTests",
+		"build": "svelte-kit sync && svelte-package && publint"
+	},
+	"files": [
+		"dist",
+		"!dist/**/*.test.*",
+		"CHANGELOG.md"
+	],
+	"types": "./dist/index.d.ts",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		},
+		"./messages": {
+			"types": "./dist/messages.d.ts",
+			"default": "./dist/messages.js"
+		},
+		"./server": {
+			"types": "./dist/server/index.d.ts",
+			"default": "./dist/server/index.js"
+		}
+	},
+	"peerDependencies": {
+		"@sveltejs/kit": "^3.1.0",
+		"svelte": "^5.57.2"
+	},
+	"devDependencies": {
+		"@sveltejs/kit": "^3.1.0",
+		"@sveltejs/package": "^3.0.1",
+		"@sveltejs/vite-plugin-svelte": "7.3.1",
+		"publint": "^0.3.25",
+		"svelte": "^5.57.2",
+		"svelte-check": "^4.7.7",
+		"typescript": "^6.0.3",
+		"vite": "8.3.4",
+		"vitest": "^5.0.5",
+		"zod": "^4.6.7"
+	},
+	"imports": {
+		"#lib": "./src/lib/index.js",
+		"#lib/*": "./src/lib/*"
+	},
+	"engines": {
+		"node": ">=24.0.0"
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"dependencies": {
+		"@standard-schema/spec": "^1.1.0"
+	}
+}

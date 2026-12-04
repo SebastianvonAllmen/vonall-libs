@@ -5,7 +5,7 @@ import ts from "typescript-eslint";
 
 // Remote functions SvelteKit allows a .remote.ts file to export, plus the login and permission wrappers of @vonall/auth
 // (protectedQuery, adminSchemaCommand, …), which each return a query, command or form.
-const REMOTE = "/^(query|command|form|prerender|protectedQuery|protectedSchemaQuery|protectedCommand|protectedSchemaCommand|protectedForm|adminQuery|adminSchemaQuery|adminCommand|adminSchemaCommand)$/";
+const REMOTE = "/^(query|command|form|prerender|protectedQuery|protectedSchemaQuery|protectedCommand|protectedSchemaCommand|protectedForm|adminQuery|adminSchemaQuery|adminCommand|adminSchemaCommand|guardedQuery|guardedCommand|guardedForm|publicQuery)$/";
 
 const NATIVE_PRIVATE = {
 	selector:

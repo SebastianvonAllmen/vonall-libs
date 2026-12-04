@@ -1,0 +1,84 @@
+// Who a request acts as and who may make a call. Pure: no SvelteKit, so the browser may import it too.
+
+type MaybePromise<T> = T | Promise<T>;
+
+/**
+ * Who a request acts as, as far as a guard needs to know. A Product's own access object carries more (its session,
+ * an organization, …) and its handlers get that object; `roleAccess` builds one from role names.
+ */
+export type Access<Permission> = {
+	user: { id: string };
+	/** The account itself is an admin of the whole app, whatever roles it holds elsewhere */
+	isPlatformAdmin: boolean;
+	/** True if the user holds at least one of the permissions */
+	canAny(permissions: Permission[]): boolean;
+};
+
+/** The permission type of an access object: what its `canAny` takes. */
+export type PermissionOf<A> = A extends Access<infer Permission> ? Permission : never;
+
+/** Who may call a remote function, on top of being signed in. Every part given must hold. */
+export type Guard<A, Input = void> = {
+	/** A permission the user holds; of several, one is enough */
+	permission?: PermissionOf<A> | PermissionOf<A>[];
+	/** Only platform admins */
+	platformAdmin?: true;
+	/**
+	 * A rule about this very call: whether the user may act on what the input names (their own account, a row they
+	 * own, …). Returning false refuses the call.
+	 */
+	check?: (input: Input, access: A) => MaybePromise<boolean>;
+};
+
+/** The guard of a function every signed-in user may call. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- fits every Product's access type
+export const signedIn: Guard<any, unknown> = {};
+
+/** For `check`: the call is about the user's own account. */
+export const self = (userId: string | null | undefined, access: { user: { id: string } }) => userId === access.user.id;
+
+/** Whether the guard lets the user make the call with each of the inputs (several for a batch). */
+export async function guardAllows<A extends Access<PermissionOf<A>>, Input>(guard: Guard<A, Input>, access: A, inputs: Input[]): Promise<boolean> {
+	if (guard.platformAdmin && !access.isPlatformAdmin) return false;
+	if (guard.permission !== undefined) {
+		const permissions = Array.isArray(guard.permission) ? guard.permission : [guard.permission];
+		if (!access.canAny(permissions)) return false;
+	}
+	if (guard.check) {
+		for (const input of inputs) {
+			if (!(await guard.check(input, access))) return false;
+		}
+	}
+	return true;
+}
+
+/** "user,owner" as better-auth stores the roles of an account or a membership. */
+export function splitRoles(roles: string | null | undefined): string[] {
+	return (roles ?? "")
+		.split(",")
+		.map((role) => role.trim())
+		.filter((role) => role.length > 0);
+}
+
+export type RoleAccess<Permission, User extends { id: string }> = Access<Permission> & {
+	user: User;
+	roles: string[];
+	/** True if one of the user's roles grants everything the permission asks for */
+	can(permission: Permission): boolean;
+};
+
+/**
+ * The access of a user who holds roles: a permission is held if one single role grants all of it (two roles are
+ * never combined into one permission). `grants` asks the Product's role definitions, e.g. better-auth's
+ * `role.authorize(permission).success`.
+ */
+export function roleAccess<Permission, User extends { id: string }>(options: {
+	user: User;
+	roles: string[];
+	isPlatformAdmin: boolean;
+	grants: (role: string, permission: Permission) => boolean;
+}): RoleAccess<Permission, User> {
+	const { user, roles, isPlatformAdmin, grants } = options;
+	const can = (permission: Permission) => roles.some((role) => grants(role, permission));
+	return { user, roles, isPlatformAdmin, can, canAny: (permissions) => permissions.some(can) };
+}
