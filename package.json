@@ -13,7 +13,7 @@
 		"test:unit": "pnpm -r --workspace-concurrency=1 test:unit",
 		"test:db": "pnpm -r --workspace-concurrency=1 test:db",
 		"build": "pnpm -r --workspace-concurrency=1 build",
-		"ci:local": "node scripts/ci-local.mjs",
+		"ci:local": "vonall-ci local --steps build,check,lint,test:unit,test:db",
 		"new": "node scripts/new-package.mjs",
 		"changeset": "changeset",
 		"release": "pnpm build && changeset publish"
@@ -23,6 +23,7 @@
 		"@changesets/cli": "^3.0.3",
 		"@eslint/js": "^10.0.1",
 		"@types/pg": "^8.23.1",
+		"@vonall/ci": "workspace:*",
 		"@vonall/eslint-config": "workspace:*",
 		"dotenv": "17.4.2",
 		"drizzle-orm": "^0.45.4",
