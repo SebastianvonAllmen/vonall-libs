@@ -1,6 +1,9 @@
 /**
  * The login and permission wrappers for a Product's remote functions: `protected…` needs a logged-in user, `admin…`
  * an admin (the Admin option). Each returns a query, command or form, so a `.remote.ts` file may export it.
+ *
+ * New code takes `@vonall/guard` instead: its guards also know permissions and a rule per call, a signed-out call
+ * goes to the login and back, and the handler gets who the request acts as. These stay for the Products using them.
  */
 import { error } from "@sveltejs/kit";
 import { command, form, getRequestEvent, query, type RemoteFormInput, type RemoteFormInvalidField } from "$app/server";

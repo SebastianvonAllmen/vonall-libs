@@ -1,0 +1,46 @@
+{
+	"name": "@vonall/eslint-config",
+	"version": "0.0.0",
+	"description": "The architecture of a SvelteKit app as ESLint rules: .remote.ts files only export guarded remote functions, the database is queried in repositories, server code does not call remote functions",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/SebastianvonAllmen/vonall-libs.git",
+		"directory": "packages/eslint-config"
+	},
+	"type": "module",
+	"scripts": {
+		"check": "tsc --noEmit -p tsconfig.json",
+		"test:unit": "vitest run",
+		"build": "publint"
+	},
+	"files": [
+		"src",
+		"!src/**/*.test.*",
+		"CHANGELOG.md"
+	],
+	"types": "./src/index.d.ts",
+	"exports": {
+		".": {
+			"types": "./src/index.d.ts",
+			"default": "./src/index.js"
+		}
+	},
+	"peerDependencies": {
+		"eslint": "^9.0.0 || ^10.0.0",
+		"typescript-eslint": "^8.0.0"
+	},
+	"devDependencies": {
+		"eslint": "^10.0.0",
+		"publint": "^0.3.25",
+		"typescript": "^6.0.3",
+		"typescript-eslint": "^8.0.0",
+		"vitest": "^5.0.5"
+	},
+	"engines": {
+		"node": ">=20.0.0"
+	},
+	"publishConfig": {
+		"access": "public"
+	}
+}

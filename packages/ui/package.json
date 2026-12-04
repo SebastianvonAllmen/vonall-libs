@@ -1,0 +1,26 @@
+{
+	"name": "@vonall/ui",
+	"version": "0.0.0",
+	"private": true,
+	"description": "A registry of UI pieces for shadcn-svelte projects: copied into the project with the shadcn-svelte CLI, not installed",
+	"license": "MIT",
+	"type": "module",
+	"scripts": {
+		"check": "svelte-check --tsconfig ./tsconfig.json",
+		"test:unit": "vitest run",
+		"registry:build": "shadcn-svelte registry build --output r"
+	},
+	"devDependencies": {
+		"@sveltejs/vite-plugin-svelte": "7.3.1",
+		"happy-dom": "^21.0.4",
+		"shadcn-svelte": "1.8.2",
+		"svelte": "^5.57.2",
+		"svelte-check": "^4.7.7",
+		"typescript": "^6.0.3",
+		"vite": "8.3.4",
+		"vitest": "^5.0.5"
+	},
+	"engines": {
+		"node": ">=24.0.0"
+	}
+}

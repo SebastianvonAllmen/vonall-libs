@@ -1,0 +1,82 @@
+# The services the kit's scripts expect, by their default names. Copy what you need into your compose file; `web`
+# stands for your app. .env: DB_USER, DB_PASSWORD, DB_NAME, BACKUP_AGE_PUBLIC_KEY (`age-keygen` prints it; the key
+# file stays off the server).
+services:
+  db:
+    image: postgres:16.16
+    restart: always
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  web:
+    image: busybox:1.37.0 # your app
+    command: ["sleep", "infinity"]
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      init-storage:
+        condition: service_completed_successfully
+    volumes:
+      - file_storage:/app/storage
+
+  # Opens the storage volume to the app's user; restore.sh unpacks the files through it, as root
+  init-storage:
+    image: alpine:3.22
+    user: root
+    volumes:
+      - file_storage:/app/storage
+    command: chmod 777 /app/storage
+
+  # A dump every night at 00:00 into db_backups (ops/db-backup/backup.sh: last/, daily/, weekly/, monthly/)
+  db-backup:
+    image: postgres:16.16
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    init: true
+    environment:
+      TZ: Europe/Zurich
+      PGHOST: db
+      PGDATABASE: ${DB_NAME}
+      PGUSER: ${DB_USER}
+      PGPASSWORD: ${DB_PASSWORD}
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        echo "db-backup: dumps daily at 00:00 $$TZ"
+        while :; do
+          sleep $$(( $$(date -d 'tomorrow 00:00' +%s) - $$(date +%s) ))
+          /backup.sh || echo "$$(date -Is) ERROR the dump failed"
+        done
+    volumes:
+      - db_backups:/backups
+      - ./ops/db-backup/backup.sh:/backup.sh:ro
+
+  # The dumps and the files as one archive, encrypted with age, into var/backup (ops/backup/*.conf: when, how long)
+  backup:
+    image: offen/docker-volume-backup:v2.50.2
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Zurich
+      AGE_PUBLIC_KEYS: ${BACKUP_AGE_PUBLIC_KEY}
+    volumes:
+      - db_backups:/backup/db:ro
+      - file_storage:/backup/files:ro
+      - ./var/backup:/archive
+      - ./ops/backup:/etc/dockervolumebackup/conf.d:ro
+
+volumes:
+  postgres_data:
+  file_storage:
+  db_backups:

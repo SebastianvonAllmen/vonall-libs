@@ -1,0 +1,61 @@
+{
+	"name": "@vonall/base",
+	"version": "0.0.0",
+	"description": "What every server needs before its first feature: secrets from a file or the environment, a structured logger, retries with backoff, jobs that run once per process, errors with an id",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/SebastianvonAllmen/vonall-libs.git",
+		"directory": "packages/base"
+	},
+	"type": "module",
+	"scripts": {
+		"check": "tsc --noEmit -p tsconfig.json",
+		"test:unit": "vitest run",
+		"build": "rm -rf dist && tsc -p tsconfig.build.json && publint"
+	},
+	"files": [
+		"dist",
+		"CHANGELOG.md"
+	],
+	"types": "./dist/index.d.ts",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		},
+		"./secrets": {
+			"types": "./dist/secrets.d.ts",
+			"default": "./dist/secrets.js"
+		},
+		"./jobs": {
+			"types": "./dist/jobs.d.ts",
+			"default": "./dist/jobs.js"
+		},
+		"./errors": {
+			"types": "./dist/errors.d.ts",
+			"default": "./dist/errors.js"
+		}
+	},
+	"peerDependencies": {
+		"@sveltejs/kit": "^3.1.0"
+	},
+	"peerDependenciesMeta": {
+		"@sveltejs/kit": {
+			"optional": true
+		}
+	},
+	"devDependencies": {
+		"@sveltejs/kit": "^3.1.0",
+		"@types/node": "^24.0.0",
+		"publint": "^0.3.25",
+		"typescript": "^6.0.3",
+		"vitest": "^5.0.5"
+	},
+	"engines": {
+		"node": ">=22.0.0"
+	},
+	"publishConfig": {
+		"access": "public"
+	}
+}

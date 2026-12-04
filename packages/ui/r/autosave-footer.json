@@ -1,0 +1,19 @@
+{
+	"$schema": "https://shadcn-svelte.com/schema/registry-item.json",
+	"name": "autosave-footer",
+	"title": "Autosave footer",
+	"type": "registry:component",
+	"description": "The last row of an edit popover that saves by itself: what the saving is doing, and the button that closes it.",
+	"registryDependencies": [
+		"button",
+		"popover",
+		"./autosave-form.json"
+	],
+	"files": [
+		{
+			"content": "<!-- The last row of an edit popover that saves by itself: what the saving is doing, and the button that closes it -->\n<script lang=\"ts\">\n\timport type { AutosaveForm } from \"$HOOKS$/autosave-form.svelte.js\";\n\timport { Button } from \"$UI$/button/index.js\";\n\timport * as Popover from \"$UI$/popover/index.js\";\n\n\ttype Labels = { saving?: string; saved?: string; failed?: string; close?: string };\n\n\tlet { autosave, labels = {} }: { autosave: AutosaveForm; labels?: Labels } = $props();\n</script>\n\n<div class=\"flex items-center justify-between gap-2\">\n\t<span class=\"text-xs text-muted-foreground\" role=\"status\">\n\t\t{#if autosave.status === \"waiting\" || autosave.status === \"saving\"}\n\t\t\t{labels.saving ?? \"Saving …\"}\n\t\t{:else if autosave.status === \"saved\"}\n\t\t\t{labels.saved ?? \"Saved\"}\n\t\t{:else if autosave.status === \"failed\"}\n\t\t\t{labels.failed ?? \"Not saved\"}\n\t\t{/if}\n\t</span>\n\t<Popover.Close>\n\t\t{#snippet child({ props })}\n\t\t\t<Button {...props} type=\"button\" variant=\"outline\" class=\"cursor-pointer\">{labels.close ?? \"Close\"}</Button>\n\t\t{/snippet}\n\t</Popover.Close>\n</div>\n",
+			"type": "registry:component",
+			"target": "autosave-footer.svelte"
+		}
+	]
+}

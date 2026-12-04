@@ -1,0 +1,43 @@
+[
+	{
+		"name": "autosave-form",
+		"title": "Autosave form",
+		"type": "registry:hook",
+		"description": "An edit form that saves as it is filled in: shortly after typing stops, at once when a field is left, and when the form goes away with something still waiting.",
+		"registryDependencies": [],
+		"relativeUrl": "autosave-form.json"
+	},
+	{
+		"name": "autosave-footer",
+		"title": "Autosave footer",
+		"type": "registry:component",
+		"description": "The last row of an edit popover that saves by itself: what the saving is doing, and the button that closes it.",
+		"registryDependencies": [
+			"button",
+			"popover",
+			"local:autosave-form"
+		],
+		"relativeUrl": "autosave-footer.json"
+	},
+	{
+		"name": "fill-form-once",
+		"title": "Fill form once",
+		"type": "registry:hook",
+		"description": "Fills an edit form from the record it edits once per record, not again on every refresh, so a refresh never replaces what is being typed.",
+		"registryDependencies": [],
+		"relativeUrl": "fill-form-once.json"
+	},
+	{
+		"name": "password-input",
+		"title": "Password input",
+		"type": "registry:component",
+		"description": "A password field whose text can be shown; the toggle stays out of the Tab order and keeps the caret in the field.",
+		"dependencies": [
+			"@lucide/svelte"
+		],
+		"registryDependencies": [
+			"input"
+		],
+		"relativeUrl": "password-input.json"
+	}
+]

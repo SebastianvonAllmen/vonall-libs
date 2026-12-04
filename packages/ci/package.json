@@ -1,0 +1,45 @@
+{
+	"name": "@vonall/ci",
+	"version": "0.0.0",
+	"description": "What a pipeline checks, as one command: every CI step locally with logs, release notes from the changelog, accepted vulnerabilities that must expire; plus pipeline templates for GitLab and GitHub",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/SebastianvonAllmen/vonall-libs.git",
+		"directory": "packages/ci"
+	},
+	"type": "module",
+	"scripts": {
+		"check": "tsc --noEmit -p tsconfig.json",
+		"test:unit": "vitest run",
+		"build": "publint"
+	},
+	"bin": {
+		"vonall-ci": "./src/cli.js"
+	},
+	"files": [
+		"src",
+		"!src/**/*.test.*",
+		"templates",
+		"CHANGELOG.md"
+	],
+	"types": "./src/index.d.ts",
+	"exports": {
+		".": {
+			"types": "./src/index.d.ts",
+			"default": "./src/index.js"
+		}
+	},
+	"devDependencies": {
+		"@types/node": "^24.0.0",
+		"publint": "^0.3.25",
+		"typescript": "^6.0.3",
+		"vitest": "^5.0.5"
+	},
+	"engines": {
+		"node": ">=20.0.0"
+	},
+	"publishConfig": {
+		"access": "public"
+	}
+}
