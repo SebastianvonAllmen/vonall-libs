@@ -20,6 +20,9 @@ importers:
       '@types/pg':
         specifier: ^8.23.1
         version: 8.23.1
+      '@vonall/eslint-config':
+        specifier: workspace:*
+        version: link:packages/eslint-config
       dotenv:
         specifier: 17.4.2
         version: 17.4.2
@@ -135,6 +138,24 @@ importers:
       zod:
         specifier: ^4.6.7
         version: 4.6.7
+
+  packages/eslint-config:
+    devDependencies:
+      eslint:
+        specifier: ^10.0.0
+        version: 10.13.0
+      publint:
+        specifier: ^0.3.25
+        version: 0.3.25
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      typescript-eslint:
+        specifier: ^8.0.0
+        version: 8.72.0(eslint@10.13.0)(typescript@6.0.3)
+      vitest:
+        specifier: ^5.0.5
+        version: 5.0.5(@types/node@26.6.5)(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/guard:
     dependencies:

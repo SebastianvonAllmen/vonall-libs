@@ -23,6 +23,7 @@
 		"@changesets/cli": "^3.0.3",
 		"@eslint/js": "^10.0.1",
 		"@types/pg": "^8.23.1",
+		"@vonall/eslint-config": "workspace:*",
 		"dotenv": "17.4.2",
 		"drizzle-orm": "^0.45.4",
 		"eslint": "^10.13.0",

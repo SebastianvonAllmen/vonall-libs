@@ -4,7 +4,6 @@ Guarded remote functions for a SvelteKit app. Every `query`, `command` and `form
 runs before the handler, and the handler gets who the request acts as. A remote function without a guard cannot be
 written (the lint rule below), so a forgotten check is a lint error, not a leak.
 
-
 ## Wiring (once per Product)
 
 ```ts
@@ -87,19 +86,12 @@ build links with it.
 
 ## Lint rule
 
-Until `@vonall/eslint-config` ships it, a Product keeps this in its `eslint.config.js`:
+`@vonall/eslint-config` keeps `.remote.ts` files to these functions:
 
 ```js
-{
-	files: ["**/*.remote.ts"],
-	rules: {
-		"no-restricted-syntax": ["error", {
-			selector: "ExportNamedDeclaration > VariableDeclaration > VariableDeclarator:not([init.callee.name=/^(guardedQuery|guardedCommand|guardedForm|publicQuery)$/]):not([init.callee.object.name='guardedQuery'])",
-			message: "A .remote.ts file only exports guardedQuery, guardedCommand, guardedForm or publicQuery calls.",
-		}],
-		"no-restricted-imports": ["error", { paths: [{ name: "$app/server", importNames: ["query", "command", "form", "prerender"], message: "Use the guarded functions." }] }],
-	},
-}
+import { architecture } from "@vonall/eslint-config";
+
+export default ts.config(/* … */ ...architecture());
 ```
 
 ## Testing
