@@ -1,0 +1,10 @@
+# @vonall/ci
+
+## 0.1.0
+
+### Minor Changes
+
+- [#39](https://github.com/SebastianvonAllmen/vonall-libs/pull/39) [`1281ee3`](https://github.com/SebastianvonAllmen/vonall-libs/commit/1281ee3c648b99f466d5f3b4e1895ffc95823912) Thanks [@SebastianvonAllmen](https://github.com/SebastianvonAllmen)! - First release: `vonall-ci local` (every CI step locally, with logs), `release-notes` (the changelog section of a tag,
+  or a failure), `trivyignore` (accepted vulnerabilities need a reason and an expiry), and pipeline templates for
+  GitLab and GitHub.
+  `changelog fold|version|release`: changelog fragments into `## [next]`, and `## [next]` into a release.

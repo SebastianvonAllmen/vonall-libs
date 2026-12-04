@@ -1,6 +1,6 @@
 {
 	"name": "@vonall/deploy-kit",
-	"version": "0.0.0",
+	"version": "0.1.0",
 	"description": "A server that deploys itself: the newest reviewed release tag every five minutes, a nightly database dump with rotation, an encrypted backup, a restore script and a test that really restores",
 	"license": "MIT",
 	"repository": {
