@@ -35,7 +35,9 @@ function eventOf(user: User | null, url = "https://app.example/boats/3", referer
 }
 
 const lookups = vi.fn();
+const refused = vi.fn();
 const guards = createGuards({
+	onRefused: (event, refusal) => refused(new URL(event.request.url).pathname, refusal),
 	access: (event) => {
 		lookups();
 		const user = (event.locals as { user: User | null }).user;
@@ -68,6 +70,7 @@ async function thrown(run: () => Promise<unknown>): Promise<{ status: number; lo
 
 beforeEach(() => {
 	lookups.mockClear();
+	refused.mockClear();
 });
 
 describe("a guarded function", () => {
@@ -170,5 +173,39 @@ describe("page loads", () => {
 	it("requirePermission returns the access when one of the permissions is held", async () => {
 		const access = await requirePermission(eventOf({ id: "u1", grants: ["boats:view"] }, undefined, null, true), "boats:edit", "boats:view");
 		expect(access.user.id).toBe("u1");
+	});
+});
+
+describe("onRefused", () => {
+	const seesBoat = (id: number) => id === 1;
+
+	it("is told which part of the guard refused a signed-in user: the permission, the admin role, the rule by its name", async () => {
+		kit.event = eventOf({ id: "u1", grants: ["boats:view"] });
+		await thrown(() => call(guardedCommand({ permission: ["boats:edit"] }, () => 1)));
+		expect(refused).toHaveBeenLastCalledWith("/_app/remote/x/y", { refused: "permission", permissions: ["boats:edit"] });
+		await thrown(() => call(guardedCommand({ platformAdmin: true }, () => 1)));
+		expect(refused).toHaveBeenLastCalledWith("/_app/remote/x/y", { refused: "platform-admin" });
+		await thrown(() => call(guardedQuery({ check: seesBoat }, schema, () => 1), 2));
+		expect(refused).toHaveBeenLastCalledWith("/_app/remote/x/y", { refused: "check", check: "seesBoat" });
+		expect(refused).toHaveBeenCalledTimes(3);
+	});
+
+	it("is not told about a call that is let through, nor about a signed-out caller", async () => {
+		kit.event = eventOf({ id: "u1", grants: ["boats:edit"] });
+		await call(guardedCommand({ permission: "boats:edit" }, () => 1));
+		kit.event = eventOf(null);
+		await thrown(() => call(guardedCommand(signedIn, () => 1)));
+		expect(refused).not.toHaveBeenCalled();
+	});
+
+	it("is told about a page that sends a user home, and about the Product's own forbidden()", async () => {
+		await thrown(() => requirePermission(eventOf({ id: "u1" }, undefined, null, true), "boats:edit"));
+		expect(refused).toHaveBeenLastCalledWith("/_app/remote/x/y", { refused: "permission", permissions: ["boats:edit"] });
+		kit.event = eventOf({ id: "u1" });
+		expect((await thrown(async () => guards.forbidden())).status).toBe(403);
+		expect(refused).toHaveBeenLastCalledWith("/_app/remote/x/y", { refused: "check" });
+		const e = await thrown(async () => guards.forbidden({ refused: "check", check: "ownsBoat" }, "Not your boat."));
+		expect(e.body?.message).toBe("Not your boat.");
+		expect(refused).toHaveBeenLastCalledWith("/_app/remote/x/y", { refused: "check", check: "ownsBoat" });
 	});
 });

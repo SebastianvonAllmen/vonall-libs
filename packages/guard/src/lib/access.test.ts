@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { guardAllows, roleAccess, self, signedIn, splitRoles, type Guard } from "./access";
+import { guardAllows, roleAccess, self, signedIn, splitRoles, viaOf, type Guard } from "./access";
 
 type Permission = { templates?: ("view" | "review" | "release" | "create")[]; member?: "list"[] };
 
@@ -94,5 +94,13 @@ describe("self", () => {
 		expect(self("u1", access([]))).toBe(true);
 		expect(self("u2", access([]))).toBe(false);
 		expect(self(null, access([]))).toBe(false);
+	});
+});
+
+describe("viaOf", () => {
+	it("names the remote function, else the route, else the path", () => {
+		expect(viaOf("/_app/remote/1a2b3c/getBoats")).toBe("getBoats");
+		expect(viaOf("/boats/3", "/boats/[id]")).toBe("/boats/[id]");
+		expect(viaOf("/boats/3", null)).toBe("/boats/3");
 	});
 });

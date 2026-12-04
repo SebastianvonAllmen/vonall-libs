@@ -37,19 +37,46 @@ export const signedIn: Guard<any, unknown> = {};
 /** For `check`: the call is about the user's own account. */
 export const self = (userId: string | null | undefined, access: { user: { id: string } }) => userId === access.user.id;
 
+/** Which part of a guard refused: the account's admin role, the roles' permissions, or a rule about this call */
+export type Refusal = "platform-admin" | "permission" | "check";
+
+/** What was refused, as the guard knows it: for the log, never for the user */
+export type GuardRefusal<Permission = unknown> = {
+	refused: Refusal;
+	/** The permissions asked for, of which the user's roles grant none */
+	permissions?: Permission[];
+	/** The name of the rule about the call that said no, e.g. "seesContract" ("check" when written inline) */
+	check?: string;
+};
+
 /** Whether the guard lets the user make the call with each of the inputs (several for a batch). */
 export async function guardAllows<A extends Access<PermissionOf<A>>, Input>(guard: Guard<A, Input>, access: A, inputs: Input[]): Promise<boolean> {
-	if (guard.platformAdmin && !access.isPlatformAdmin) return false;
+	return (await guardRefusal(guard, access, inputs)) === null;
+}
+
+/** What of the guard refuses the call with one of the inputs, null when it lets the user make it. */
+export async function guardRefusal<A extends Access<PermissionOf<A>>, Input>(guard: Guard<A, Input>, access: A, inputs: Input[]): Promise<GuardRefusal<PermissionOf<A>> | null> {
+	if (guard.platformAdmin && !access.isPlatformAdmin) return { refused: "platform-admin" };
 	if (guard.permission !== undefined) {
 		const permissions = Array.isArray(guard.permission) ? guard.permission : [guard.permission];
-		if (!access.canAny(permissions)) return false;
+		if (!access.canAny(permissions)) return { refused: "permission", permissions };
 	}
 	if (guard.check) {
 		for (const input of inputs) {
-			if (!(await guard.check(input, access))) return false;
+			if (!(await guard.check(input, access))) return { refused: "check", check: guard.check.name };
 		}
 	}
-	return true;
+	return null;
+}
+
+/**
+ * What a refused request called, for a log: the remote function (its path is `/_app/remote/<hash>/<name>`), else
+ * the page's route, else the path.
+ */
+export function viaOf(pathname: string, routeId?: string | null): string {
+	const remote = pathname.match(/\/remote\/[^/]+\/([^/?]+)/);
+	if (remote) return remote[1];
+	return routeId ?? pathname;
 }
 
 /** "user,owner" as better-auth stores the roles of an account or a membership. */

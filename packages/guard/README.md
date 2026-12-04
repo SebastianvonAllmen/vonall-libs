@@ -77,6 +77,24 @@ export const load = async (event) => {
 };
 ```
 
+## Logging refusals
+
+```ts
+createGuards({
+	access,
+	onRefused: (event, refusal) =>
+		logger.warn("Access denied", {
+			userId: event.locals.user?.id,
+			via: viaOf(new URL(event.request.url).pathname, event.route.id), // the remote function, or the page's route
+			...refusal, // { refused: "permission" | "platform-admin" | "check", permissions?, check? }
+		}),
+});
+```
+
+Told every time a signed-in user is refused: a guarded function answering 403, `requirePermission` sending them
+home, the Product's own `forbidden(refusal?, message?)`. A named `check` function is reported by its name. Never
+log the input of the call.
+
 ## Return paths
 
 `createReturnTo()` is pure and may be imported by pages and components: `safeReturnPath(raw)` gives the page to go on

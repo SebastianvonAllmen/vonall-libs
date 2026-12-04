@@ -12,7 +12,7 @@
 import { error, redirect, type RequestEvent } from "@sveltejs/kit";
 import { command, form, getRequestEvent, query, type RemoteCommand, type RemoteForm, type RemoteFormInput, type RemoteFormInvalidField, type RemoteQueryFunction } from "$app/server";
 import type { StandardSchemaV1 } from "@standard-schema/spec";
-import { guardAllows, type Access, type Guard, type PermissionOf } from "#lib/access.js";
+import { guardRefusal, type Access, type Guard, type GuardRefusal, type PermissionOf } from "#lib/access.js";
 import { m } from "#lib/messages.js";
 import { createReturnTo, type ReturnTo } from "#lib/returnTo.js";
 
@@ -29,6 +29,13 @@ export type GuardsOptions<A> = {
 	access: (event: RequestEvent) => MaybePromise<A | null>;
 	/** The Product's login and home paths (`createReturnTo`); the defaults are "/auth/login" and "/". */
 	returnTo?: ReturnTo;
+	/**
+	 * Told every time a signed-in user is refused: a remote function answering 403, a page behind a permission
+	 * sending them home, a `forbidden()` of the Product's own. For the log: many refusals in a row are someone trying
+	 * addresses or ids. Inside a remote function read the path from `event.request.url`, SvelteKit refuses
+	 * `event.url` there.
+	 */
+	onRefused?: (event: RequestEvent, refusal: GuardRefusal<PermissionOf<A>>) => void;
 };
 
 export type GuardedQuery<A> = {
@@ -85,8 +92,11 @@ export type Guards<A> = {
 	 * redirect home (the page is not in their navigation).
 	 */
 	requirePermission(event: RequestEvent, ...permissions: PermissionOf<A>[]): Promise<A>;
-	/** Stops the request with 403, the answer to a signed-in user who may not do this. */
-	forbidden(message?: string): never;
+	/**
+	 * Stops the request with 403, the answer to a signed-in user who may not do this, after telling `onRefused`.
+	 * Without a refusal it was a rule of the call itself.
+	 */
+	forbidden(refusal?: GuardRefusal<PermissionOf<A>>, message?: string): never;
 };
 
 // The implementations behind the typed overloads
@@ -108,7 +118,8 @@ export function createGuards<A extends Access<PermissionOf<A>>>(options: GuardsO
 		return cache[ACCESS];
 	}
 
-	function forbidden(message = m().forbidden): never {
+	function forbidden(refusal: GuardRefusal<PermissionOf<A>> = { refused: "check" }, message = m().forbidden): never {
+		options.onRefused?.(getRequestEvent(), refusal);
 		error(403, { message, id: crypto.randomUUID(), timestamp: new Date().toISOString() });
 	}
 
@@ -120,7 +131,10 @@ export function createGuards<A extends Access<PermissionOf<A>>>(options: GuardsO
 
 	async function requirePermission(event: RequestEvent, ...permissions: PermissionOf<A>[]): Promise<A> {
 		const access = await requireAccess(event);
-		if (!access.canAny(permissions)) redirect(302, returnTo.home);
+		if (!access.canAny(permissions)) {
+			options.onRefused?.(event, { refused: "permission", permissions });
+			redirect(302, returnTo.home);
+		}
 		return access;
 	}
 
@@ -130,7 +144,8 @@ export function createGuards<A extends Access<PermissionOf<A>>>(options: GuardsO
 		// The login ran out on an open page: back to that page after logging in
 		// The origin from the request: SvelteKit refuses event.url inside a query
 		if (!access) redirect(302, returnTo.loginPathFromReferer(event.request.headers.get("referer"), new URL(event.request.url).origin));
-		if (!(await guardAllows(guard, access, inputs))) forbidden();
+		const refusal = await guardRefusal(guard, access, inputs);
+		if (refusal) forbidden(refusal);
 		return access;
 	}
 
