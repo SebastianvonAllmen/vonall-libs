@@ -1,6 +1,6 @@
 {
 	"name": "@vonall/row-security",
-	"version": "0.0.0",
+	"version": "0.1.0",
 	"description": "PostgreSQL row-level security for a Node app: a pg pool whose connections act as the user of the current request, the SQL helpers for the policies, and a test that finds every table no policy covers",
 	"license": "MIT",
 	"repository": {

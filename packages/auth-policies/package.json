@@ -1,6 +1,6 @@
 {
 	"name": "@vonall/auth-policies",
-	"version": "0.0.0",
+	"version": "0.1.0",
 	"description": "The rules around a login as pure functions: how long a session lasts, when a second factor is due and what a login without one may reach, when an address is proven, who is admin by address",
 	"license": "MIT",
 	"repository": {

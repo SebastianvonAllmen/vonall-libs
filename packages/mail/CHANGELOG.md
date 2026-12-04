@@ -1,5 +1,11 @@
 # @vonall/mail
 
+## 0.3.0
+
+### Minor Changes
+
+- [#39](https://github.com/SebastianvonAllmen/vonall-libs/pull/39) [`bf0dc59`](https://github.com/SebastianvonAllmen/vonall-libs/commit/bf0dc59d3aab7a041b63133aa7f0c4f6c3077cc1) Thanks [@SebastianvonAllmen](https://github.com/SebastianvonAllmen)! - Mail without a login for a relay that accepts mails by network (`smtp.host` and `from` only), `attachments` on a mail, `inline` pictures sent along with a mail that shows them (`cid:`), a sender as `{ name, address }`, `mailer.problem` naming what is missing in the SMTP settings, and the exports `smtpSettings` and `unindent`.
+
 ## 0.2.0
 
 ### Minor Changes

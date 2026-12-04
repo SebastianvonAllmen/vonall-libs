@@ -1,5 +1,13 @@
 # @vonall/auth
 
+## 0.11.1
+
+### Patch Changes
+
+- [#39](https://github.com/SebastianvonAllmen/vonall-libs/pull/39) [`d135738`](https://github.com/SebastianvonAllmen/vonall-libs/commit/d135738e73fa126a9892d82cf41ce36f9149c292) Thanks [@SebastianvonAllmen](https://github.com/SebastianvonAllmen)! - The README and the helpers point new code to `@vonall/guard`; the `protected…`/`admin…` helpers stay as they are.
+- Updated dependencies [[`bf0dc59`](https://github.com/SebastianvonAllmen/vonall-libs/commit/bf0dc59d3aab7a041b63133aa7f0c4f6c3077cc1)]:
+  - @vonall/mail@0.3.0
+
 ## 0.11.0
 
 ### Minor Changes
