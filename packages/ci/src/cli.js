@@ -1,6 +1,8 @@
 #!/usr/bin/env node
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { DEFAULT_STEPS, checkTrivyIgnore, releaseNotes, runLocal } from "./index.js";
+import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { DEFAULT_STEPS, checkTrivyIgnore, cutRelease, foldFragments, nextVersion, releaseNotes, runLocal } from "./index.js";
 
 const USAGE = `vonall-ci <command>
 
@@ -8,7 +10,13 @@ const USAGE = `vonall-ci <command>
                                            (default: ${DEFAULT_STEPS.join(",")})
   release-notes <tag> [--changelog FILE] [--out FILE]
                                            print the changelog section "## [<tag>]"; fails when missing or empty
-  trivyignore [FILE]                       every accepted finding of .trivyignore.yaml has a reason and has not expired`;
+  trivyignore [FILE]                       every accepted finding of .trivyignore.yaml has a reason and has not expired
+  changelog fold [--dir changelog] [--changelog FILE]
+                                           sort the fragments (DIR/*.md but README.md) into "## [next]", remove them
+  changelog version [--last TAG] [--features minor]
+                                           the version after the last tag: next patch, or next minor for a feature
+  changelog release <version> [--date YYYY-MM-DD] [--changelog FILE]
+                                           turn "## [next]" into the release, set "version" of package.json`;
 
 /**
  * `--name value` from the arguments.
@@ -19,6 +27,48 @@ const USAGE = `vonall-ci <command>
 function option(args, name) {
 	const i = args.indexOf(`--${name}`);
 	return i === -1 ? undefined : args[i + 1];
+}
+
+/** @param {string[]} args */
+function changelog([action, ...args]) {
+	const file = option(args, "changelog") ?? "CHANGELOG.md";
+	const text = readFileSync(file, "utf8");
+	if (action === "fold") {
+		const dir = option(args, "dir") ?? "changelog";
+		const names = existsSync(dir) ? readdirSync(dir).filter((name) => name.endsWith(".md") && name.toLowerCase() !== "readme.md").sort() : [];
+		if (names.length === 0) {
+			console.log(`No fragments in ${dir}/`);
+			return 0;
+		}
+		writeFileSync(file, foldFragments(text, names.map((name) => ({ name: join(dir, name), text: readFileSync(join(dir, name), "utf8") }))));
+		for (const name of names) {
+			unlinkSync(join(dir, name));
+			console.log(`folded ${join(dir, name)}`);
+		}
+		return 0;
+	}
+	if (action === "version") {
+		const given = option(args, "last");
+		const last = given ?? spawnSync("git", ["describe", "--tags", "--abbrev=0"], { encoding: "utf8" }).stdout;
+		console.log(nextVersion(last, text, { features: option(args, "features") === "minor" ? "minor" : "patch" }));
+		return 0;
+	}
+	if (action === "release") {
+		const version = args[0];
+		if (!version || version.startsWith("--")) throw new Error("changelog release needs the version");
+		const now = new Date();
+		const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+		const release = cutRelease(text, version, option(args, "date") ?? today);
+		writeFileSync(file, release.changelog);
+		// The version without its v, in place: the file keeps its formatting
+		if (existsSync("package.json")) {
+			const manifest = readFileSync("package.json", "utf8");
+			writeFileSync("package.json", manifest.replace(/("version"\s*:\s*")[^"]*(")/, `$1${version.slice(1)}$2`));
+		}
+		console.log(release.notes);
+		return 0;
+	}
+	throw new Error("changelog needs fold, version or release");
 }
 
 /** @param {string[]} argv */
@@ -50,6 +100,7 @@ function main(argv) {
 		if (problems.length === 0) console.log(`✓ ${file}`);
 		return problems.length === 0 ? 0 : 1;
 	}
+	if (command === "changelog") return changelog(args);
 	console.log(USAGE);
 	return command === undefined || command === "help" || command === "--help" ? 0 : 1;
 }

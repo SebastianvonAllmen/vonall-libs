@@ -20,3 +20,15 @@ export function releaseNotes(changelog: string, tag: string): string;
 
 /** The problems of a Trivy ignore file: an entry without `statement` or `expired_at`, or one that expired. */
 export function checkTrivyIgnore(yaml: string, options?: { today?: Date }): string[];
+
+/** The sections of a changelog in the order they are written. */
+export const SECTION_ORDER: string[];
+
+/** Sorts the entries of changelog fragments into `## [next]`, each under its `### ` section. */
+export function foldFragments(changelog: string, fragments: { name: string; text: string }[]): string;
+
+/** Turns `## [next]` into `## [<version>] - <date>` with a new, empty `## [next]` above. Throws when it is empty. */
+export function cutRelease(changelog: string, version: string, date: string): { changelog: string; notes: string };
+
+/** The version after the last tag: the next patch, or the next minor for a feature when `features` is "minor". */
+export function nextVersion(last: string | null | undefined, changelog: string, options?: { features?: "minor" | "patch"; first?: string }): string;

@@ -93,3 +93,5 @@ export function checkTrivyIgnore(yaml, { today = new Date() } = {}) {
 function unquote(value) {
 	return value.replace(/^(["'])(.*)\1$/, "$2");
 }
+
+export { SECTION_ORDER, cutRelease, foldFragments, nextVersion } from "./changelog.js";
