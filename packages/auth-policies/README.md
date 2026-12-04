@@ -55,6 +55,16 @@ const allowed = impersonationPolicy({ alsoAllowedPrefixes: ["/organization/"] })
 An allowlist: support may change the password, 2FA, linked logins and sessions; the email, another login, provider
 tokens and the admin endpoints are refused, and so is every endpoint nobody listed.
 
+## An impersonation in the log
+
+```ts
+const log = impersonationLog(); // an hour; give better-auth's `impersonationSessionDuration` `log.seconds`
+
+log.startEntry(session); // { event: "impersonation.start", sessionId, adminId, userId, expiresAt }, null for a login
+log.endEntry(session, ctx.path); // reason: "stopped" | "signed-out" | "expired" | "ended"
+log.ranOut(session); // true an hour after its start, even when better-auth moved the session's expiry
+```
+
 ## Logins and account changes for the log
 
 ```ts

@@ -4,3 +4,4 @@ export { twoFactorPolicy, type TwoFactorPolicy, type TwoFactorPolicyOptions, typ
 export { emailProven, isAdminEmail, linksProvingAddress, maskEmail, owesEmailVerification, parseAdminEmails, withRole, type EmailProof } from "./email.js";
 export { impersonationPolicy, type ImpersonationPolicyOptions } from "./impersonation.js";
 export { appAuthEntry, authEvents, clientAddress, type AuthCall, type AuthEventEntry, type AuthEventName, type AuthEventsOptions, type LoginMethod } from "./events.js";
+export { IMPERSONATION_SIGN_OUT, IMPERSONATION_STOP, impersonationLog, type ImpersonationEndReason, type ImpersonationLogEntry, type ImpersonationLogOptions, type ImpersonationSession } from "./impersonationLog.js";
