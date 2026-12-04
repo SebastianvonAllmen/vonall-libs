@@ -35,12 +35,19 @@ STORAGE_PATH="${STORAGE_PATH:-/app/storage}"
 STORAGE_MODE="${STORAGE_MODE:-777}"
 AGE_IMAGE="${AGE_IMAGE:-alpine:3.22}"
 
-# .env of the compose project: the DB credentials
-# shellcheck disable=SC1091
-set -a; source ./.env; set +a
+[[ -f .env ]] || { echo "No .env here: $PWD is no compose project" >&2; exit 2; }
+# One value of the compose project's .env. The file is read, not run: compose's format is not the shell's
+# (`MAIL_FROM=App <noreply@example.com>`), and a line of it must not become a command here
+env_value() {
+	sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*//p" .env | tail -n 1 | sed -e 's/[[:space:]]*$//' -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'\$/\1/"
+}
+DB_USER="$(env_value DB_USER)"
+DB_NAME="$(env_value DB_NAME)"
 : "${DB_USER:?DB_USER is missing in .env}" "${DB_NAME:?DB_NAME is missing in .env}"
 
-WORK="$(mktemp -d)"
+# Beside the backups, not in /tmp: the archive is unpacked here in full, and /tmp is often memory or small
+mkdir -p var
+WORK="$(mktemp -d "$PWD/var/restore.XXXXXX")"
 trap 'rm -rf "${WORK:?}"' EXIT
 
 echo "==> Decrypting and unpacking $ARCHIVE"
@@ -51,9 +58,9 @@ docker run --rm -i -v "$KEY_FILE":/key.txt:ro "$AGE_IMAGE" \
 # so they keep their owner (the app user). Member selection is avoided: GNU and busybox tar
 # treat the leading slash differently.
 tar -xzf "$WORK/backup.tar.gz" -C "$WORK"
-# shellcheck disable=SC2012
-DUMP="$(ls -t "$WORK"/backup/db/last/*.dump 2>/dev/null | head -n 1 || true)"
-[[ -n "$DUMP" ]] || { echo "No database dump found in the archive (backup/db/last/*.dump)" >&2; exit 1; }
+# The newest dump of this database, by the date in its name: the volume may hold other databases' dumps
+DUMP="$(find "$WORK/backup/db/last" -maxdepth 1 -type f -name "$DB_NAME-[0-9]*-[0-9]*.dump" 2>/dev/null | sort | tail -n 1)"
+[[ -n "$DUMP" ]] || { echo "No dump of $DB_NAME found in the archive (backup/db/last/$DB_NAME-*.dump)" >&2; exit 1; }
 [[ -d "$WORK/backup/files" ]] || { echo "No file storage found in the archive (backup/files)" >&2; exit 1; }
 echo "    database dump: $(basename "$DUMP")"
 echo "    files:         $(find "$WORK/backup/files" -type f | wc -l)"
@@ -72,7 +79,8 @@ fi
 echo "==> Restoring the database $DB_NAME"
 # As the owner (DB_USER). Other logins and roles belong to the server, not to the dump: they stay, and the app
 # sets them up again with its migrations when it starts
-docker compose exec -T "$DB_SERVICE" pg_restore --clean --if-exists --no-owner --exit-on-error \
+# In one transaction: a restore that fails half-way leaves the database as it was
+docker compose exec -T "$DB_SERVICE" pg_restore --clean --if-exists --no-owner --exit-on-error --single-transaction \
 	-U "$DB_USER" -d "$DB_NAME" <"$DUMP"
 
 echo "==> Restoring the file storage"

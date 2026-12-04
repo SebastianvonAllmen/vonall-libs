@@ -2,7 +2,8 @@
  * The app's own database login. It reads and writes rows and nothing more: a superuser, or the owner of the tables,
  * could switch row security off, drop the policies, create roles or reach the server through the database, so
  * whoever runs SQL as the app (an injection) would get all of it. The migrations run as the owner instead and set
- * the app's login up; the app checks at start what it runs as.
+ * the app's login up; the app checks at start what it runs as. What an injection still reaches is every row: it can
+ * leave the request's role (`RESET ROLE`), as the login itself may read them all.
  */
 import type pg from "pg";
 import { appLoginSql, identifier, roleSql } from "./sql.js";
@@ -12,12 +13,16 @@ export type AppLogin = {
 	superuser: boolean;
 	/** It owns a table of the schema, or is a member of the role that does */
 	ownsTables: boolean;
+	/** It may create roles (CREATEROLE), databases (CREATEDB), or replicate (REPLICATION) */
+	createsRoles?: boolean;
+	createsDatabases?: boolean;
+	replicates?: boolean;
 };
 
 /** Asks the database what the pool's login is. Call it at start, outside a request. */
 export async function appLoginOf(pool: Pick<pg.Pool, "query">, schema = "public"): Promise<AppLogin> {
-	const { rows } = await pool.query<{ superuser: boolean; owns_tables: boolean }>(
-		`SELECT r.rolsuper AS superuser,
+	const { rows } = await pool.query<{ superuser: boolean; owns_tables: boolean; creates_roles: boolean; creates_databases: boolean; replicates: boolean }>(
+		`SELECT r.rolsuper AS superuser, r.rolcreaterole AS creates_roles, r.rolcreatedb AS creates_databases, r.rolreplication AS replicates,
 				EXISTS (
 					SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
 					WHERE n.nspname = $1 AND c.relkind IN ('r', 'p') AND pg_has_role(session_user, c.relowner, 'MEMBER')
@@ -25,12 +30,26 @@ export async function appLoginOf(pool: Pick<pg.Pool, "query">, schema = "public"
 			FROM pg_roles r WHERE r.rolname = session_user`,
 		[schema],
 	);
-	return { superuser: rows[0]?.superuser ?? false, ownsTables: rows[0]?.owns_tables ?? false };
+	const row = rows[0];
+	return {
+		superuser: row?.superuser ?? false,
+		ownsTables: row?.owns_tables ?? false,
+		createsRoles: row?.creates_roles ?? false,
+		createsDatabases: row?.creates_databases ?? false,
+		replicates: row?.replicates ?? false,
+	};
 }
 
 /** What makes the login too mighty for an app, null if nothing does: "is a superuser and owns the tables". */
 export function tooMightyLogin(login: AppLogin): string | null {
-	const reasons = [login.superuser && "is a superuser", login.ownsTables && "owns the tables"].filter((reason): reason is string => typeof reason === "string");
+	const reasons = [
+		login.superuser && "is a superuser",
+		login.ownsTables && "owns the tables",
+		// A superuser may all of it anyway
+		!login.superuser && login.createsRoles && "may create roles",
+		!login.superuser && login.createsDatabases && "may create databases",
+		!login.superuser && login.replicates && "may replicate",
+	].filter((reason): reason is string => typeof reason === "string");
 	return reasons.length > 0 ? reasons.join(" and ") : null;
 }
 

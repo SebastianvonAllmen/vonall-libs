@@ -2,7 +2,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULT_STEPS, checkTrivyIgnore, cutRelease, foldFragments, nextVersion, releaseNotes, runLocal } from "./index.js";
+import { DEFAULT_STEPS, checkTrivyIgnore, cutRelease, foldFragments, nextVersion, releaseNotes, runLocal, withVersion } from "./index.js";
 
 const USAGE = `vonall-ci <command>
 
@@ -33,6 +33,8 @@ function option(args, name) {
 function changelog([action, ...args]) {
 	const file = option(args, "changelog") ?? "CHANGELOG.md";
 	const text = readFileSync(file, "utf8");
+	// A file with Windows line ends keeps them
+	const lineEnds = (/** @type {string} */ written) => (text.includes("\r\n") ? written.replace(/\r?\n/g, "\r\n") : written);
 	if (action === "fold") {
 		const dir = option(args, "dir") ?? "changelog";
 		const names = existsSync(dir) ? readdirSync(dir).filter((name) => name.endsWith(".md") && name.toLowerCase() !== "readme.md").sort() : [];
@@ -40,7 +42,7 @@ function changelog([action, ...args]) {
 			console.log(`No fragments in ${dir}/`);
 			return 0;
 		}
-		writeFileSync(file, foldFragments(text, names.map((name) => ({ name: join(dir, name), text: readFileSync(join(dir, name), "utf8") }))));
+		writeFileSync(file, lineEnds(foldFragments(text, names.map((name) => ({ name: join(dir, name), text: readFileSync(join(dir, name), "utf8") })))));
 		for (const name of names) {
 			unlinkSync(join(dir, name));
 			console.log(`folded ${join(dir, name)}`);
@@ -49,7 +51,13 @@ function changelog([action, ...args]) {
 	}
 	if (action === "version") {
 		const given = option(args, "last");
-		const last = given ?? spawnSync("git", ["describe", "--tags", "--abbrev=0"], { encoding: "utf8" }).stdout;
+		let last = given;
+		if (last === undefined) {
+			const described = spawnSync("git", ["describe", "--tags", "--abbrev=0"], { encoding: "utf8" });
+			last = described.stdout;
+			// Also in a shallow clone, where the tags are out of reach: then name the last one with --last
+			if (described.status !== 0) console.error("No tag in reach of HEAD: taking this for the first release (give the last tag with --last otherwise)");
+		}
 		console.log(nextVersion(last, text, { features: option(args, "features") === "minor" ? "minor" : "patch" }));
 		return 0;
 	}
@@ -59,11 +67,11 @@ function changelog([action, ...args]) {
 		const now = new Date();
 		const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 		const release = cutRelease(text, version, option(args, "date") ?? today);
-		writeFileSync(file, release.changelog);
+		writeFileSync(file, lineEnds(release.changelog));
 		// The version without its v, in place: the file keeps its formatting
 		if (existsSync("package.json")) {
 			const manifest = readFileSync("package.json", "utf8");
-			writeFileSync("package.json", manifest.replace(/("version"\s*:\s*")[^"]*(")/, `$1${version.slice(1)}$2`));
+			writeFileSync("package.json", withVersion(manifest, version.slice(1)));
 		}
 		console.log(release.notes);
 		return 0;

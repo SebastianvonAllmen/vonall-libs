@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emailProven, isAdminEmail, linksProvingAddress, maskEmail, owesEmailVerification, parseAdminEmails, sessionPolicy, twoFactorPolicy, withRole, type TwoFactorState } from "./index.js";
+import { emailProven, impersonationPolicy, isAdminEmail, linksProvingAddress, maskEmail, owesEmailVerification, parseAdminEmails, sessionPolicy, twoFactorPolicy, withRole, type TwoFactorState } from "./index.js";
 
 const hour = 60 * 60;
 
@@ -154,5 +154,50 @@ describe("the email", () => {
 		expect(withRole("user", "owner")).toBe("user,owner");
 		expect(withRole("user,owner", "owner")).toBe("user,owner");
 		expect(withRole(null, "admin")).toBe("admin");
+	});
+});
+
+describe("what a review found", () => {
+	it("a session without a readable login time has outlived", () => {
+		const policy = sessionPolicy();
+		expect(policy.outlived(undefined as never)).toBe(true);
+		expect(policy.outlived("garbage")).toBe(true);
+		expect(policy.outlived(new Date())).toBe(false);
+	});
+
+	it("the second factor is due when the count of logins is no number", () => {
+		const policy = twoFactorPolicy({ setupPath: "/setup" });
+		const owing = { hasPassword: true, twoFactorEnabled: false };
+		expect(policy.required({ ...owing, loginsWithoutTwoFactor: undefined as never })).toBe(true);
+		expect(policy.required({ ...owing, loginsWithoutTwoFactor: null as never })).toBe(true);
+		expect(policy.required({ ...owing, loginsWithoutTwoFactor: 0 })).toBe(false);
+		expect(policy.required({ hasPassword: false, twoFactorEnabled: false, loginsWithoutTwoFactor: null as never })).toBe(false);
+		expect(policy.loginsLeft(undefined as never)).toBe(0);
+	});
+
+	it("an impersonation takes no empty path and no prefix that covers everything", () => {
+		const allowed = impersonationPolicy();
+		expect(allowed("")).toBe(false);
+		expect(allowed(undefined)).toBe(true);
+		expect(allowed("two-factor/enable")).toBe(false);
+		expect(allowed("/two-factor/enable")).toBe(true);
+		expect(allowed("/sign-in/email")).toBe(false);
+		for (const prefix of ["", "/", "admin/", "/admin"]) expect(() => impersonationPolicy({ alsoAllowedPrefixes: [prefix] })).toThrow("an allowed prefix");
+		const withOrganization = impersonationPolicy({ alsoAllowedPrefixes: ["/organization/"], refused: ["/organization/delete"] });
+		expect(withOrganization("/organization/set-active")).toBe(true);
+		expect(withOrganization("/organization/delete")).toBe(false);
+	});
+
+	it("admin addresses match letter for letter, A to Z aside", () => {
+		const admins = parseAdminEmails(" Kurt@x.ch ,");
+		expect(isAdminEmail(admins, "KURT@x.ch")).toBe(true);
+		expect(isAdminEmail(admins, "\u212Aurt@x.ch")).toBe(false);
+		expect(isAdminEmail(admins, undefined)).toBe(false);
+		expect(isAdminEmail([], "")).toBe(false);
+	});
+
+	it("a link's path is a path, and a masked address starts with a whole character", () => {
+		expect(() => linksProvingAddress([""])).toThrow("the path of a link");
+		expect(maskEmail("😀x@x.ch")).toBe("😀***@x.ch");
 	});
 });

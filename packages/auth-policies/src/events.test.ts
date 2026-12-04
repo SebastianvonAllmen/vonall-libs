@@ -93,3 +93,28 @@ describe("impersonationPolicy", () => {
 		expect(own("/two-factor/enable")).toBe(true);
 	});
 });
+
+describe("what a review found", () => {
+	const entryOf = authEvents();
+
+	it("a login that started a session worked, whatever its redirect says", () => {
+		const entry = entryOf({ path: "/callback/:id", newSession: { userId: "u1", twoFactorEnabled: false }, status: 302, location: "/dashboard?error=x" });
+		expect(entry).toMatchObject({ event: "auth.login", outcome: "ok" });
+		expect(entryOf({ path: "/callback/:id", status: 302, location: "/auth/login?error=denied" })).toMatchObject({ event: "auth.login", outcome: "failed" });
+	});
+
+	it("a callback that logs someone else in is a login, not a link", () => {
+		expect(entryOf({ path: "/callback/:id", callerUserId: "a", newSession: { userId: "b", twoFactorEnabled: false } })).toMatchObject({ event: "auth.login", userId: "b" });
+		expect(entryOf({ path: "/callback/:id", callerUserId: "a" })).toMatchObject({ event: "auth.account.linked", userId: "a" });
+	});
+
+	it("keeps a login by id token, a code by mail, a deleted account and a plugin's login", () => {
+		expect(entryOf({ path: "/sign-in/social", newSession: { userId: "u1", twoFactorEnabled: false } })).toMatchObject({ event: "auth.login", method: "provider", outcome: "ok" });
+		expect(entryOf({ path: "/sign-in/social", status: 401 })).toMatchObject({ event: "auth.login", outcome: "failed" });
+		// Only on the way to the provider: the callback is the login
+		expect(entryOf({ path: "/sign-in/social" })).toBeNull();
+		expect(entryOf({ path: "/two-factor/verify-otp", newSession: { userId: "u1", twoFactorEnabled: true } })).toMatchObject({ event: "auth.login", method: "second-factor" });
+		expect(entryOf({ path: "/delete-user", callerUserId: "u1" })).toMatchObject({ event: "auth.account.deleted", userId: "u1" });
+		expect(authEvents({ logins: { "/magic-link/verify": "provider" } })({ path: "/magic-link/verify", newSession: { userId: "u1", twoFactorEnabled: false } })).toMatchObject({ event: "auth.login" });
+	});
+});

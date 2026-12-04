@@ -55,6 +55,15 @@ export type FetchWithRetryOptions = {
 	sleep?: (ms: number) => Promise<void>;
 };
 
+function withoutSecrets(url: string): string {
+	try {
+		const parsed = new URL(url);
+		return `${parsed.origin}${parsed.pathname}`;
+	} catch {
+		return url.split(/[?#]/)[0];
+	}
+}
+
 /**
  * fetch with a timeout per attempt, tried again on network errors, timeouts, 5xx and 429. Returns the response of a
  * successful or refused (4xx) request; throws ServiceUnavailableError when the last attempt still failed transiently.
@@ -63,6 +72,8 @@ export type FetchWithRetryOptions = {
 export async function fetchWithRetry<Service extends string>(service: Service, url: string, init: RequestInit = {}, options: FetchWithRetryOptions = {}): Promise<Response> {
 	const { attempts = 3, timeoutMs = 60_000, log, sleep } = options;
 	const doFetch = options.fetch ?? fetch;
+	// For the log without its query and login, where keys and tokens travel
+	const logged = withoutSecrets(url);
 	let attemptNr = 0;
 	const result = await retry<Response>(
 		async () => {
@@ -70,12 +81,12 @@ export async function fetchWithRetry<Service extends string>(service: Service, u
 			try {
 				const response = await doFetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
 				if (isTransientStatus(response.status)) {
-					log?.warn(`${service}: HTTP ${response.status}, attempt ${attemptNr} of ${attempts}`, { url });
+					log?.warn(`${service}: HTTP ${response.status}, attempt ${attemptNr} of ${attempts}`, { url: logged });
 					return { ok: false, transient: true, error: new ServiceUnavailableError(service, response.status) };
 				}
 				return { ok: true, value: response };
 			} catch (error) {
-				log?.warn(`${service}: request failed, attempt ${attemptNr} of ${attempts}`, { url, error });
+				log?.warn(`${service}: request failed, attempt ${attemptNr} of ${attempts}`, { url: logged, error });
 				return { ok: false, transient: true, error: new ServiceUnavailableError(service, null, { cause: error }) };
 			}
 		},

@@ -55,9 +55,24 @@ cp .env-example .env                  # and fill it in
 scripts/install-deploy-timer.sh       # DRY_RUN=1 shows what it would install
 ```
 
-From then on a release is a tag: `git tag v1.4.0 && git push --tags`. `scripts/deploy.sh` by hand deploys at once. It
-refuses a tag that is not on the branch, a checkout with local changes, and an update whose backup failed; when the
-images cannot be pulled it goes back to the tag that runs.
+From then on a release is a tag: `git tag v1.4.0 && git push --tags`. `scripts/deploy.sh` by hand deploys at once.
+
+What it refuses, with an `ERROR` line in `var/logs/deploy/`:
+
+- a tag that is not on the branch, or that sits on older code than the deployed one (it deploys the newest tag
+  below it that is fine). A pre-release like `v1.4.0-rc1` is no release and is passed over
+- a checkout with local changes
+- an update without a backup: the backup failed, or the backup services do not run. Only the very first deploy goes
+  without one. When the release that repairs the backup services must go out: `DEPLOY_WITHOUT_BACKUP=1 scripts/deploy.sh`
+
+When the images cannot be pulled it goes back to what was checked out. When starting fails, it says so and tries
+again on the next run, with the backup it took (for an hour).
+
+A rollback is a new release: revert on the branch and tag a higher version.
+
+`restore.sh` and the round trip read `DB_USER` and `DB_NAME` from `.env` without running the file. A restore happens
+in one transaction, and unpacks the archive under `var/`, so that needs the archive's size there once more.
+`backup.sh` only ever deletes dumps of its own database (`PGDATABASE`: letters, digits, `.`, `_`, `-`).
 
 ## The round trip in CI
 

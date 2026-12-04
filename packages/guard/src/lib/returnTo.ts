@@ -48,7 +48,15 @@ export function createReturnTo(options: ReturnToOptions = {}): ReturnTo {
 		const path = url.pathname + url.search + url.hash;
 		// Resolving "/.//evil.example" leaves "//evil.example": a browser reads that as another site
 		if (path.startsWith("//")) return home;
-		if (refuse.some((prefix) => path.startsWith(prefix))) return home;
+		// Compared as the router reads it: decoded ("/%61uth/login" is "/auth/login"), and "/auth" itself counts too
+		let routed: string;
+		try {
+			routed = decodeURIComponent(url.pathname);
+		} catch {
+			return home;
+		}
+		if (routed.startsWith("//") || routed.includes("\\")) return home;
+		if (refuse.some((prefix) => routed.startsWith(prefix) || `${routed}/` === prefix)) return home;
 		return path;
 	}
 

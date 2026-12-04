@@ -1,7 +1,7 @@
 /**
  * Logins and changes to how an account logs in, for the log, whether they succeed or fail. The entries are derived
  * from the better-auth call that made them: its path, the session it was made with or started, and its error.
- * Personal data stays out: users are named by id, never by email.
+ * Users are named by id, never by email; the only personal data is the address the call came from, if given.
  */
 
 export type AuthEventName =
@@ -35,7 +35,12 @@ const LOGINS: Record<string, LoginMethod> = {
 	"/oauth2/callback/:providerId": "provider",
 	"/two-factor/verify-totp": "second-factor",
 	"/two-factor/verify-backup-code": "second-factor",
+	"/two-factor/verify-otp": "second-factor",
 };
+
+// With a provider's id token this logs in at once; without one it only sends the browser to the provider, and the
+// callback is the login
+const SOCIAL_START = "/sign-in/social";
 
 const ACCOUNT_CHANGES: Record<string, AuthEventName> = {
 	"/sign-out": "auth.logout",
@@ -49,6 +54,7 @@ const ACCOUNT_CHANGES: Record<string, AuthEventName> = {
 	"/two-factor/disable": "auth.two-factor.disabled",
 	"/two-factor/generate-backup-codes": "auth.two-factor.backup-codes",
 	"/unlink-account": "auth.account.unlinked",
+	"/delete-user": "auth.account.deleted",
 	"/revoke-session": "auth.sessions.revoked",
 	"/revoke-sessions": "auth.sessions.revoked",
 	"/revoke-other-sessions": "auth.sessions.revoked",
@@ -92,6 +98,8 @@ export type AuthEventEntry = {
 };
 
 export type AuthEventsOptions = {
+	/** More endpoints that log in, by path, e.g. a plugin's: `{ "/magic-link/verify": "provider" }`. */
+	logins?: Record<string, LoginMethod>;
 	/** More endpoints that change an account, by path: `{ "/organization/update-member-role": "auth.role.changed" }`. */
 	changes?: Record<string, AuthEventName>;
 	/** Calls the log leaves to someone else, e.g. a started impersonation that has a log of its own. */
@@ -101,12 +109,19 @@ export type AuthEventsOptions = {
 /** The log entry of a better-auth call, or null when the call is not one the log keeps. */
 export function authEvents(options: AuthEventsOptions = {}): (call: AuthCall) => AuthEventEntry | null {
 	const changes = { ...ACCOUNT_CHANGES, ...options.changes };
+	const logins = { ...LOGINS, ...options.logins };
 
 	function eventOf(call: AuthCall): { name: AuthEventName; method?: LoginMethod } | null {
-		const method = LOGINS[call.path];
+		if (call.path === SOCIAL_START) {
+			const answered = call.newSession || (call.status !== undefined && call.status >= 400);
+			return answered ? { name: "auth.login", method: "provider" } : null;
+		}
+		const method = logins[call.path];
 		if (method) {
-			// Signed in already: a provider callback links that login, a TOTP code confirms the 2FA set up
-			if (call.callerUserId && method === "provider") return { name: "auth.account.linked" };
+			// Signed in already: a provider callback links that login, unless it logged someone else in; a TOTP code
+			// confirms the 2FA set up
+			const sameUser = !call.newSession || call.newSession.userId === call.callerUserId;
+			if (call.callerUserId && method === "provider" && sameUser) return { name: "auth.account.linked" };
 			if (call.callerUserId && call.path === "/two-factor/verify-totp") return { name: "auth.two-factor.enabled" };
 			return { name: "auth.login", method };
 		}
@@ -139,6 +154,8 @@ export function authEvents(options: AuthEventsOptions = {}): (call: AuthCall) =>
 
 function failedCall(call: AuthCall, name: AuthEventName): boolean {
 	if (call.status !== undefined && call.status >= 400) return true;
+	// A login that started a session worked, wherever it then sends the browser: that address is the caller's choice
+	if (name === "auth.login" && call.newSession) return false;
 	// A provider callback always redirects: to the app when it worked, to `?error=` when not
 	if (call.location && /[?&]error=/.test(call.location)) return true;
 	// A login that answered without a session did not log in

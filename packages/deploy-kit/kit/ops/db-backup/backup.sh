@@ -15,6 +15,13 @@
 set -eu
 B="${BACKUP_DIR:-/backups}"
 : "${PGDATABASE:?PGDATABASE is not set}"
+# The name becomes part of file names and of the patterns that delete old dumps
+case "$PGDATABASE" in
+*[!A-Za-z0-9._-]* | .* | -*)
+	echo "PGDATABASE may hold letters, digits, dots, dashes and underscores, got '$PGDATABASE'" >&2
+	exit 2
+	;;
+esac
 mkdir -p "$B/last" "$B/daily" "$B/weekly" "$B/monthly"
 
 # One dump at a time (the nightly one and one before an update)
@@ -29,17 +36,21 @@ ln -f "$B/last/$NAME" "$B/daily/$PGDATABASE-$(date +%Y%m%d).dump"
 ln -f "$B/last/$NAME" "$B/weekly/$PGDATABASE-$(date +%G%V).dump"
 ln -f "$B/last/$NAME" "$B/monthly/$PGDATABASE-$(date +%Y%m).dump"
 
+# Only this database's dumps are ever deleted: another database may write into the same folders. The patterns
+# count the digits, so the dumps of "app-1" are not taken for dumps of "app"
+D6='[0-9][0-9][0-9][0-9][0-9][0-9]'
+D8="$D6[0-9][0-9]"
 # last/: older than two days, left-over partial files. All folders: the *-latest.dump symlinks of
 # postgres-backup-local
-find "$B/last" -mindepth 1 -maxdepth 1 ! -name "$NAME" \( -name '.*.partial' -o -mmin +2880 \) -delete
-find "$B/last" "$B/daily" "$B/weekly" "$B/monthly" -mindepth 1 -maxdepth 1 -type l -delete
+find "$B/last" -mindepth 1 -maxdepth 1 -type f ! -name "$NAME" \( -name ".$PGDATABASE-$D8-$D6.dump.partial" -o \( -name "$PGDATABASE-$D8-$D6.dump" -mmin +2880 \) \) -delete
+find "$B/last" "$B/daily" "$B/weekly" "$B/monthly" -mindepth 1 -maxdepth 1 -type l -name "$PGDATABASE-latest.dump" -delete
 # The newest N by name (the date in it), the rest deleted
 keep() {
-	ls -1 "$B/$1" | grep "^$PGDATABASE-[0-9]*\.dump\$" | sort -r | tail -n "+$(($2 + 1))" | while read -r f; do
-		find "$B/$1" -mindepth 1 -maxdepth 1 -name "$f" -delete
+	find "$B/$1" -mindepth 1 -maxdepth 1 -type f -name "$PGDATABASE-$3.dump" | sort -r | tail -n "+$(($2 + 1))" | while read -r f; do
+		find "$f" -maxdepth 0 -delete
 	done
 }
-keep daily 7
-keep weekly 4
-keep monthly 3
+keep daily 7 "$D8"
+keep weekly 4 "$D6"
+keep monthly 3 "$D6"
 echo "$(date -Is) dump written: $NAME ($(stat -c %s "$B/last/$NAME") bytes)"

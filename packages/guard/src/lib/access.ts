@@ -49,6 +49,33 @@ export type GuardRefusal<Permission = unknown> = {
 	check?: string;
 };
 
+const GUARD_PARTS = ["permission", "platformAdmin", "check"];
+
+/**
+ * Throws unless the guard is one this package understands. A part that is there must say something: a guard whose
+ * permission is `undefined` (a typo in its name), or one with a part this package does not know (`permissions`),
+ * would otherwise let every signed-in user through.
+ */
+export function assertGuard(guard: unknown): void {
+	const fail = (what: string): never => {
+		throw new Error(`@vonall/guard: ${what}`);
+	};
+	if (typeof guard !== "object" || guard === null || Array.isArray(guard)) fail("a guard is an object such as signedIn or { permission }");
+	const parts = guard as Record<string, unknown>;
+	for (const part of Object.keys(parts)) {
+		if (!GUARD_PARTS.includes(part)) fail(`a guard has no part "${part}" (it has permission, platformAdmin and check)`);
+	}
+	if ("permission" in parts) {
+		const permissions = Array.isArray(parts.permission) ? parts.permission : [parts.permission];
+		// An empty list is no typo and refuses everyone, as canAny says
+		if (permissions.some((permission) => permission === undefined || permission === null || permission === "")) {
+			fail("a guard's permission is missing: is its name misspelt?");
+		}
+	}
+	if ("platformAdmin" in parts && parts.platformAdmin !== true) fail("a guard's platformAdmin is true or left out");
+	if ("check" in parts && typeof parts.check !== "function") fail("a guard's check is a function");
+}
+
 /** Whether the guard lets the user make the call with each of the inputs (several for a batch). */
 export async function guardAllows<A extends Access<PermissionOf<A>>, Input>(guard: Guard<A, Input>, access: A, inputs: Input[]): Promise<boolean> {
 	return (await guardRefusal(guard, access, inputs)) === null;
@@ -56,12 +83,15 @@ export async function guardAllows<A extends Access<PermissionOf<A>>, Input>(guar
 
 /** What of the guard refuses the call with one of the inputs, null when it lets the user make it. */
 export async function guardRefusal<A extends Access<PermissionOf<A>>, Input>(guard: Guard<A, Input>, access: A, inputs: Input[]): Promise<GuardRefusal<PermissionOf<A>> | null> {
+	assertGuard(guard);
 	if (guard.platformAdmin && !access.isPlatformAdmin) return { refused: "platform-admin" };
 	if (guard.permission !== undefined) {
 		const permissions = Array.isArray(guard.permission) ? guard.permission : [guard.permission];
 		if (!access.canAny(permissions)) return { refused: "permission", permissions };
 	}
 	if (guard.check) {
+		// A check that was asked nothing has allowed nothing
+		if (inputs.length === 0) return { refused: "check", check: guard.check.name };
 		for (const input of inputs) {
 			if (!(await guard.check(input, access))) return { refused: "check", check: guard.check.name };
 		}

@@ -16,6 +16,9 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 [[ -f "$REPO/deploy-kit.conf" ]] && source "$REPO/deploy-kit.conf"
 NAME="${NAME:?Set NAME in deploy-kit.conf, the short name of the project: the timer becomes <NAME>-deploy.timer}"
 [[ "$NAME" =~ ^[a-z0-9][a-z0-9-]*$ ]] || { echo "NAME must be lower-case letters, digits and dashes, got '$NAME'" >&2; exit 2; }
+# The path goes into a unit file and a crontab line as it is
+[[ "$REPO" =~ ^[A-Za-z0-9/._-]+$ ]] || { echo "The path of the checkout may hold letters, digits, / . _ and - only, got '$REPO'" >&2; exit 2; }
+USER="${USER:-$(id -un)}"
 UNIT="$NAME-deploy"
 RUN="/usr/bin/env bash $REPO/scripts/deploy.sh"
 dry() { [[ "${DRY_RUN:-}" == 1 ]]; }

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { cutRelease, foldFragments, nextVersion, releaseNotes } from "./index.js";
+import { cutRelease, foldFragments, nextVersion, releaseNotes, withVersion } from "./index.js";
 
 const CHANGELOG = `# Changelog
 
@@ -163,5 +163,30 @@ describe("the changelog commands", () => {
 		writeFileSync(join(dir, "CHANGELOG.md"), CHANGELOG);
 		expect(run(dir, "version", "--last", "v0.3.2").stdout.trim()).toBe("v0.3.3");
 		expect(run(dir, "version", "--last", "").stdout.trim()).toBe("v0.1.0");
+	});
+});
+
+describe("what a review found", () => {
+	const FENCED = ["# Changelog", "", "## [next]", "### 🚀 Features", "- A deploy script", "", "```sh", "## on the server", "### not a section", "scripts/deploy.sh", "```", "", "### 🛠️ Fixes", "- A fix", "", "## [v1.0.0] - 2026-01-01", "### 🛠️ Fixes", "- Old"].join("\n");
+
+	it("reads a line in a code block as text, not as a heading", () => {
+		const { changelog, notes } = cutRelease(FENCED, "v1.1.0", "2026-02-01");
+		expect(notes).toBe(["### 🚀 Features", "- A deploy script", "", "```sh", "## on the server", "### not a section", "scripts/deploy.sh", "```", "", "### 🛠️ Fixes", "- A fix"].join("\n"));
+		expect(changelog).toContain("## [v1.1.0] - 2026-02-01\n### 🚀 Features");
+		expect(changelog.match(/```/g)).toHaveLength(2);
+		expect(nextVersion("v1.0.0", FENCED, { features: "minor" })).toBe("v1.1.0");
+	});
+
+	it("refuses a fragment with a ## heading, which would end [next]", () => {
+		expect(() => foldFragments(FENCED, [{ name: "changelog/a.md", text: "### 🛠️ Fixes\n- One\n\n## Notes\n- Lost" }])).toThrow('changelog/a.md: a fragment has "### " sections only');
+		// Inside a code block it is text
+		expect(foldFragments(FENCED, [{ name: "changelog/a.md", text: "### 🛠️ Fixes\n- One\n```\n## Notes\n```" }])).toContain("- One\n```\n## Notes\n```");
+	});
+
+	it("sets a package's own version and no other", () => {
+		expect(withVersion('{\n\t"name": "a",\n\t"version": "1.0.0",\n\t"scripts": { "version": "changeset version" }\n}\n', "1.1.0")).toBe('{\n\t"name": "a",\n\t"version": "1.1.0",\n\t"scripts": { "version": "changeset version" }\n}\n');
+		const without = '{\n\t"private": true,\n\t"scripts": { "version": "changeset version" },\n\t"dependencies": { "version": "^2.0.0" }\n}\n';
+		expect(withVersion(without, "1.1.0")).toBe(without);
+		expect(withVersion('{"description":"the \\"version\\": \\"x\\" of it","version" : "0.0.1"}', "0.0.2")).toBe('{"description":"the \\"version\\": \\"x\\" of it","version" : "0.0.2"}');
 	});
 });

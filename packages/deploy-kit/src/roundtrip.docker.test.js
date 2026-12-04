@@ -12,7 +12,10 @@ beforeAll(() => {
 	dir = mkdtempSync(join(tmpdir(), "deploy-kit-roundtrip-"));
 	sync(dir);
 	copyFileSync(join(KIT_DIR, "compose.example.yml"), join(dir, "compose.yml"));
-	writeFileSync(join(dir, "scripts/restore-test.env"), "DB_USER=app_owner\nDB_PASSWORD=test-password\nDB_NAME=app_db\n");
+	writeFileSync(join(dir, "scripts/restore-test.env"), 
+		// Lines a shell would trip over or run: the scripts read the file, they do not source it
+		"DB_USER=app_owner\nDB_PASSWORD=test-password\nDB_NAME=app_db\nMAIL_FROM=App <noreply@example.com>\nNOTE=see docs > compose.yml\n",
+	);
 	// With the app, so the test also sees it stopped and started again
 	writeFileSync(join(dir, "deploy-kit.conf"), `NAME=kit-fixture-${process.pid}\nRESTORE_TEST_SERVICES="db db-backup backup web"\n`);
 });

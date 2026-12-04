@@ -66,7 +66,22 @@ END
 $$;
 GRANT USAGE ON SCHEMA ${s} TO ${r};
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA ${s} TO ${r};
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA ${s} TO ${r};`;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA ${s} TO ${r};
+-- "ALL TABLES" counts views in. A view reads as its owner, past the policies, unless it is made with
+-- security_invoker; a materialized view always holds its owner's rows. So the role gets neither
+DO $$
+DECLARE
+	v record;
+BEGIN
+	FOR v IN
+		SELECT c.oid::regclass AS name FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+		WHERE n.nspname = '${s}' AND (c.relkind = 'm' OR (c.relkind = 'v'
+			AND NOT coalesce(c.reloptions && ARRAY['security_invoker=true', 'security_invoker=on', 'security_invoker=1'], false)))
+	LOOP
+		EXECUTE format('REVOKE ALL ON %s FROM ${r}', v.name);
+	END LOOP;
+END
+$$;`;
 }
 
 export type AppLoginSqlOptions = {

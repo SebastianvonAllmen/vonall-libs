@@ -19,6 +19,28 @@ function trimmed(lines) {
 }
 
 /**
+ * Which lines are headings of a level ("## " or "### "): not those inside a fenced code block, where a line may
+ * start with anything.
+ * @param {string[]} lines
+ * @param {string} marker
+ * @returns {boolean[]}
+ */
+function headings(lines, marker) {
+	/** @type {string | null} */
+	let fence = null;
+	return lines.map((line) => {
+		const opened = /^\s{0,3}(`{3,}|~{3,})/.exec(line);
+		if (fence === null) {
+			if (opened) fence = opened[1];
+			return !opened && line.startsWith(marker);
+		}
+		// Closed by a fence of the same character, at least as long, with nothing after it
+		if (opened && opened[1][0] === fence[0] && opened[1].length >= fence.length && line.trim() === opened[1]) fence = null;
+		return false;
+	});
+}
+
+/**
  * The `### ` sections of a text. What stands before the first heading comes under the heading `null`.
  * @param {string} text
  * @returns {{ heading: string | null, lines: string[] }[]}
@@ -26,10 +48,12 @@ function trimmed(lines) {
 function sectionsOf(text) {
 	/** @type {{ heading: string | null, lines: string[] }[]} */
 	const sections = [{ heading: null, lines: [] }];
-	for (const line of text.split(/\r?\n/)) {
-		if (line.startsWith("### ")) sections.push({ heading: line.slice(4).trim(), lines: [] });
+	const lines = text.split(/\r?\n/);
+	const isHeading = headings(lines, "### ");
+	lines.forEach((line, i) => {
+		if (isHeading[i]) sections.push({ heading: line.slice(4).trim(), lines: [] });
 		else sections[sections.length - 1].lines.push(line);
-	}
+	});
 	return sections.map((section) => ({ ...section, lines: trimmed(section.lines) }));
 }
 
@@ -40,13 +64,15 @@ function sectionsOf(text) {
  */
 function parts(changelog) {
 	const lines = changelog.split(/\r?\n/);
-	let start = lines.findIndex((line) => line.trim() === NEXT);
+	let isRelease = headings(lines, "## ");
+	let start = lines.findIndex((line, i) => isRelease[i] && line.trim() === NEXT);
 	if (start === -1) {
-		const firstRelease = lines.findIndex((line) => line.startsWith("## "));
+		const firstRelease = isRelease.indexOf(true);
 		start = firstRelease === -1 ? lines.length : firstRelease;
 		lines.splice(start, 0, NEXT);
+		isRelease = headings(lines, "## ");
 	}
-	let end = lines.findIndex((line, i) => i > start && line.startsWith("## "));
+	let end = isRelease.findIndex((is, i) => i > start && is);
 	if (end === -1) end = lines.length;
 	return { before: trimmed(lines.slice(0, start)), next: lines.slice(start + 1, end).join("\n"), after: trimmed(lines.slice(end)) };
 }
@@ -89,6 +115,8 @@ export function foldFragments(changelog, fragments) {
 	const { before, next, after } = parts(changelog);
 	const sections = sectionsOf(next);
 	for (const fragment of fragments) {
+		// A "## " heading would end "## [next]" there, and what follows it would fall out of the release
+		if (headings(fragment.text.split(/\r?\n/), "## ").includes(true)) throw new Error(`${fragment.name}: a fragment has "### " sections only, no "## " heading`);
 		for (const { heading, lines } of sectionsOf(fragment.text)) {
 			if (lines.length === 0) continue;
 			if (heading === null) throw new Error(`${fragment.name}: its entries need a section (a "### " heading) above them`);
@@ -117,6 +145,32 @@ export function cutRelease(changelog, version, date) {
 	const notes = written(sectionsOf(next));
 	if (notes === "") throw new Error(`Nothing to release: "${NEXT}" is empty`);
 	return { changelog: joined(before, [NEXT, `## [${version}] - ${date}\n${notes}`], after), notes };
+}
+
+/**
+ * A package.json with its own version set, in place, so the file keeps its formatting. Unchanged when it has no
+ * version of its own: a script or a dependency named "version" is none.
+ * @param {string} manifest the file's text
+ * @param {string} version without a v
+ */
+export function withVersion(manifest, version) {
+	let depth = 0;
+	for (let i = 0; i < manifest.length; i++) {
+		const char = manifest[i];
+		if (char === "{" || char === "[") depth++;
+		else if (char === "}" || char === "]") depth--;
+		else if (char === '"') {
+			let end = i + 1;
+			while (end < manifest.length && manifest[end] !== '"') end += manifest[end] === "\\" ? 2 : 1;
+			const value = /^\s*:\s*"[^"\\]*"/.exec(manifest.slice(end + 1));
+			if (depth === 1 && manifest.slice(i, end + 1) === '"version"' && value) {
+				const from = end + 1 + value[0].indexOf('"') + 1;
+				return `${manifest.slice(0, from)}${version}${manifest.slice(end + 1 + value[0].length - 1)}`;
+			}
+			i = end;
+		}
+	}
+	return manifest;
 }
 
 /**

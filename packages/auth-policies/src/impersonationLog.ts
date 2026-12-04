@@ -56,7 +56,9 @@ export function impersonationLog(options: ImpersonationLogOptions = {}) {
 	 */
 	function runsOutAt(session: Pick<ImpersonationSession, "createdAt" | "expiresAt">): Date {
 		const afterStart = new Date(session.createdAt).getTime() + seconds * 1000;
-		return new Date(Math.min(afterStart, new Date(session.expiresAt).getTime()));
+		const ends = [afterStart, new Date(session.expiresAt).getTime()].filter((time) => !Number.isNaN(time));
+		// Without a readable start and end it has run out: the beginning of time
+		return new Date(ends.length > 0 ? Math.min(...ends) : 0);
 	}
 
 	/** Whether a session is an impersonation that ran out. */

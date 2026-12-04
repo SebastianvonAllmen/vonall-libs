@@ -12,7 +12,7 @@ import { architecture } from "./index.js";
 async function problems(filePath, code, options) {
 	const eslint = new ESLint({
 		overrideConfigFile: true,
-		overrideConfig: [{ files: ["**/*.ts"], languageOptions: { parser: ts.parser }, plugins: { "@typescript-eslint": ts.plugin } }, ...architecture(options)],
+		overrideConfig: [{ files: ["**/*.ts", "**/*.js"], languageOptions: { parser: ts.parser }, plugins: { "@typescript-eslint": ts.plugin } }, ...architecture(options)],
 	});
 	const [result] = await eslint.lintText(code, { filePath });
 	return result.messages.map((message) => `${message.ruleId}: ${message.message}`);
@@ -41,8 +41,24 @@ describe("a .remote.ts file", () => {
 		["a named export list", "const getBoat = guardedQuery({}, async () => 1); export { getBoat };"],
 		["a default export", "export default guardedQuery({}, async () => 1);"],
 		["a re-export", "export * from './other.remote';"],
+		["a dynamic import of the bare functions", "const { query: guardedQuery } = await import('$app/server'); export const a = guardedQuery(async () => 1);"],
+		["an import assignment", "import kit = require('$app/server'); const guardedQuery = kit.query; export const a = guardedQuery(async () => 1);"],
+		["another function imported under a guard's name", "import { query as guardedQuery } from '$lib/server/raw'; export const a = guardedQuery(async () => 1);"],
+		["SvelteKit's internal module", "import { query } from '@sveltejs/kit/internal/server'; const q = query;"],
+		["a guard made in the file", "const guardedQuery = (g, f) => raw(f); export const a = guardedQuery({}, async () => 1);"],
+		["a guard destructured in the file", "const { guardedQuery } = raw; export const a = guardedQuery({}, async () => 1);"],
+		["an export filled later", "export let a; a = raw(async () => 1);"],
+		["a let", "export let a = guardedQuery({}, async () => 1);"],
+		["a member of a guard other than batch", "export const a = guardedQuery.anything({}, async () => 1);"],
+		["a computed member of a guard", "export const a = guardedQuery['x']({}, async () => 1);"],
+		["a class", "export class A {}"],
+		["an enum", "export enum A { B }"],
 	])("refuses %s", async (_, code) => {
 		expect(await problems(REMOTE, code)).not.toEqual([]);
+	});
+
+	it.each(["src/lib/remote/boat.remote.js", "src/lib/remote/boat.remote.svelte.ts", "src/lib/remote.ts", "src/routes/boats/data.remote.ts"])("covers %s, which SvelteKit takes for a remote module too", async (file) => {
+		expect(await problems(file, "import { query } from '$app/server'; export const a = query(async () => 1);")).not.toEqual([]);
 	});
 
 	it("refuses SvelteKit's own query, which checks nothing", async () => {

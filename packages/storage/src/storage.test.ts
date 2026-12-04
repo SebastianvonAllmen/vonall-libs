@@ -165,6 +165,10 @@ describe("the storage", () => {
 		const lazy = createFileStorage({ dir, keys: () => [parseStorageKey(undefined, 1, "STORAGE_KEY")] });
 		expect(() => lazy.assertKeys()).toThrow(/^STORAGE_KEY must be/);
 		expect(() => createFileStorage({ dir, keys: [] }).assertKeys()).toThrow(/no storage key/);
+		const key = Buffer.alloc(32, 1);
+		expect(() => createFileStorage({ dir, keys: [{ id: 256, key }] }).assertKeys()).toThrow(/id from 0 to 255/);
+		expect(() => createFileStorage({ dir, keys: [{ id: 1, key: Buffer.alloc(16) }] }).assertKeys()).toThrow(/must be 32 bytes/);
+		expect(() => createFileStorage({ dir, keys: [{ id: 1, key }, { id: 1, key: Buffer.alloc(32, 2) }] }).assertKeys()).toThrow(/same id/);
 		expect(() => createFileStorage({ dir, keys: [KEY], extension: "/../x" })).toThrow(/extension/);
 	});
 });

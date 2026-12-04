@@ -1,7 +1,11 @@
 export type ImpersonationPolicyOptions = {
 	/** More better-auth paths that answer during an impersonation, e.g. "/organization/set-active". */
 	alsoAllowed?: string[];
-	/** More path prefixes, e.g. "/organization/" for the user's work in their organization. */
+	/**
+	 * More path prefixes. A prefix lets through everything below it, what the plugin adds later too: "/organization/"
+	 * also covers "/organization/delete". Name the paths in `alsoAllowed` unless all of it is meant, or take single
+	 * ones off again with `refused`.
+	 */
 	alsoAllowedPrefixes?: string[];
 	/** Paths taken off the defaults. */
 	refused?: string[];
@@ -11,7 +15,8 @@ export type ImpersonationPolicyOptions = {
 const READING = ["/get-session", "/list-sessions", "/list-accounts", "/account-info", "/update-user", "/sign-out", "/admin/stop-impersonating", "/ok", "/error"];
 // Support: the user's password, linked logins (the provider answers on a callback) and sessions
 const SUPPORT = ["/change-password", "/verify-password", "/link-social", "/unlink-account", "/callback/:id", "/revoke-session", "/revoke-sessions", "/revoke-other-sessions"];
-// The user's second factor
+// The user's second factor. Its verify endpoints also finish a login, but only one begun with /sign-in/…, which is
+// not listed
 const PREFIXES = ["/two-factor/"];
 
 /**
@@ -27,8 +32,13 @@ export function impersonationPolicy(options: ImpersonationPolicyOptions = {}): (
 	const paths = new Set([...READING, ...SUPPORT, ...(options.alsoAllowed ?? [])]);
 	for (const path of options.refused ?? []) paths.delete(path);
 	const prefixes = [...PREFIXES, ...(options.alsoAllowedPrefixes ?? [])];
+	for (const prefix of prefixes) {
+		// "" or "/" would let everything through, the admin endpoints too
+		if (!/^\/[^/]+\//.test(prefix)) throw new Error(`@vonall/auth-policies: an allowed prefix looks like "/two-factor/", got "${prefix}"`);
+	}
 	return (path) => {
-		if (!path) return true;
+		if (path === undefined || path === null) return true;
+		if (!path.startsWith("/")) return false;
 		if (options.refused?.includes(path)) return false;
 		return paths.has(path) || prefixes.some((prefix) => path.startsWith(prefix));
 	};

@@ -51,6 +51,10 @@ export function sessionPolicy(options: SessionPolicyOptions = {}): SessionPolicy
 			if (!text || !Number.isFinite(days) || days <= 0) return defaultIdleSeconds;
 			return Math.min(Math.max(Math.round(days * DAY_SECONDS), minIdleSeconds), maxSeconds);
 		},
-		outlived: (loginAt, now = new Date()) => now.getTime() - new Date(loginAt).getTime() >= maxSeconds * 1000,
+		// A login without a readable time has outlived: `NaN >= …` would say it never does
+		outlived: (loginAt, now = new Date()) => {
+			const age = now.getTime() - new Date(loginAt).getTime();
+			return Number.isNaN(age) || age >= maxSeconds * 1000;
+		},
 	};
 }

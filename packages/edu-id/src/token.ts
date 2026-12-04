@@ -57,7 +57,12 @@ export async function exchangeCode(options: ExchangeOptions): Promise<Tokens> {
 		headers: { "Content-Type": "application/x-www-form-urlencoded" },
 		body,
 	});
-	if (!response.ok) throw new Error(`Token endpoint answered ${response.status}: ${await response.text()}`);
+	if (!response.ok) {
+		// Only the error's name (RFC 6749, e.g. "invalid_client"): the rest of the answer is not for a log
+		const answer = (await response.json().catch(() => null)) as { error?: unknown } | null;
+		const name = typeof answer?.error === "string" && /^[\w.-]{1,64}$/.test(answer.error) ? `: ${answer.error}` : "";
+		throw new Error(`Token endpoint answered ${response.status}${name}`);
+	}
 	const data = (await response.json()) as Record<string, string | undefined>;
 	return { accessToken: data.access_token, idToken: data.id_token, refreshToken: data.refresh_token };
 }

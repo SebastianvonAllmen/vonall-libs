@@ -48,7 +48,8 @@ A password sign-up with an admin's address proves nothing: grant the role once `
 ## What an impersonating admin may do
 
 ```ts
-const allowed = impersonationPolicy({ alsoAllowedPrefixes: ["/organization/"] });
+// A prefix lets everything below it through, so take off what support must not do
+const allowed = impersonationPolicy({ alsoAllowedPrefixes: ["/organization/"], refused: ["/organization/delete"] });
 // in better-auth's `hooks.before`: refuse when the session is an impersonation and !allowed(ctx.path)
 ```
 

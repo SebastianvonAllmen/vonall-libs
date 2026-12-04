@@ -45,3 +45,13 @@ describe("impersonationLog", () => {
 		expect(short.startEntry(impersonation)?.expiresAt).toBe("2026-11-21T10:10:00.000Z");
 	});
 });
+
+describe("an impersonation without readable times", () => {
+	it("has run out, and its entries do not throw", () => {
+		const log = impersonationLog();
+		const session = { id: "s", userId: "u", impersonatedBy: "admin", createdAt: undefined, expiresAt: "garbage" } as never;
+		expect(log.ranOut(session)).toBe(true);
+		expect(log.ranOut({ id: "s", userId: "u", impersonatedBy: "admin", createdAt: undefined, expiresAt: new Date(Date.now() - 1000) } as never)).toBe(true);
+		expect(() => log.startEntry(session)).not.toThrow();
+	});
+});

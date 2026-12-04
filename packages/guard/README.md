@@ -63,6 +63,13 @@ A guard has three optional parts, and every part given must hold:
 `signedIn` is the empty guard. `publicQuery` needs no login and gets no access. Schemas are any Standard Schema
 (Zod, Valibot); the handler's input and the `check`'s input are the schema's output.
 
+A guard that says nothing clear is refused when the function is declared, so the app does not start: a part that is
+there but `undefined` (`{ permission: PERMISSIONS.boatEdti }`), a part the guard does not have (`permissions`), or
+something that is no object. Otherwise such a guard would mean "every signed-in user".
+
+SvelteKit checks the input against the schema before the guard runs, also for a caller the guard then refuses. So
+keep a schema to shape and format: a refinement that reads the database answers anyone who can reach the app.
+
 What a caller gets:
 
 - not signed in: a redirect to the login, back to the page the call came from (taken from the Referer, own origin only)

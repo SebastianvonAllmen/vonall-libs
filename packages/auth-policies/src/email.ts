@@ -27,6 +27,10 @@ export function emailProven(state: EmailProof): boolean {
  * not a remote function, which SvelteKit also runs when posted to any page (`?/remote=…`).
  */
 export function linksProvingAddress(paths: string[]): (pathname: string, isRemote: boolean) => boolean {
+	for (const path of paths) {
+		// "" would take every path for such a link
+		if (!path.startsWith("/") || path === "/") throw new Error(`@vonall/auth-policies: the path of a link looks like "/auth/reset-password", got "${path}"`);
+	}
 	return (pathname, isRemote) => !isRemote && paths.some((path) => pathname === path || pathname.startsWith(`${path}/`));
 }
 
@@ -34,19 +38,23 @@ export function linksProvingAddress(paths: string[]): (pathname: string, isRemot
 export function maskEmail(email: string): string {
 	const at = email.lastIndexOf("@");
 	if (at <= 0) return "***";
-	return `${email[0]}***${email.slice(at)}`;
+	// The first character, not the first half of one (an emoji)
+	return `${[...email][0]}***${email.slice(at)}`;
 }
+
+// Only A to Z: toLowerCase() also turns the Kelvin sign into "k", so another address would become an admin's
+const lowerCase = (email: string) => email.trim().replace(/[A-Z]/g, (letter) => letter.toLowerCase());
 
 /** The addresses of a comma-separated setting (`ADMIN_EMAILS`), lower-case, without blanks. */
 export function parseAdminEmails(value: string | undefined): string[] {
 	return (value ?? "")
 		.split(",")
-		.map((email) => email.trim().toLowerCase())
+		.map(lowerCase)
 		.filter((email) => email.length > 0);
 }
 
-export function isAdminEmail(adminEmails: string[], email: string): boolean {
-	return adminEmails.includes(email.trim().toLowerCase());
+export function isAdminEmail(adminEmails: string[], email: string | null | undefined): boolean {
+	return typeof email === "string" && adminEmails.includes(lowerCase(email));
 }
 
 /** Roles as better-auth stores them (comma-separated) with the given role added once. */

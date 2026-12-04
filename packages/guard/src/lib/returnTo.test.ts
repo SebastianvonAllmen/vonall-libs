@@ -31,6 +31,17 @@ describe("safeReturnPath", () => {
 	});
 });
 
+describe("safeReturnPath, encoded", () => {
+	it("goes home for a refused path written with encoded characters, and for the bare prefix", () => {
+		const { safeReturnPath } = createReturnTo();
+		for (const raw of ["/%61pi/auth/sign-out", "/%61uth/login", "/auth", "/api", "/%2Fevil.example", "/%5Cevil.example", "/%E0%A4%A"]) {
+			expect(safeReturnPath(raw), raw).toBe("/");
+		}
+		expect(safeReturnPath("/authors/7")).toBe("/authors/7");
+		expect(safeReturnPath("/caf%C3%A9?q=%2Fauth%2F")).toBe("/caf%C3%A9?q=%2Fauth%2F");
+	});
+});
+
 describe("loginPath", () => {
 	it("returns to the page that asked for the login", () => {
 		expect(loginPath({ pathname: "/contract/sign/8", search: "" })).toBe("/auth/login?redirectTo=%2Fcontract%2Fsign%2F8");

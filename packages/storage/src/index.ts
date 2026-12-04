@@ -64,8 +64,16 @@ export function createFileStorage(options: FileStorageOptions): FileStorage {
 
 	let loaded: StorageKey[] | undefined;
 	function keys(): StorageKey[] {
-		loaded ??= typeof options.keys === "function" ? options.keys() : options.keys;
-		if (loaded.length === 0) throw new Error("@vonall/storage: no storage key");
+		if (loaded) return loaded;
+		const given = typeof options.keys === "function" ? options.keys() : options.keys;
+		if (given.length === 0) throw new Error("@vonall/storage: no storage key");
+		// What would only fail at the first save, or make files of one key unreadable, fails here
+		for (const { id, key } of given) {
+			if (!Number.isInteger(id) || id < 0 || id > 255) throw new Error(`@vonall/storage: a storage key needs an id from 0 to 255, got ${id}`);
+			if (!Buffer.isBuffer(key) || key.length !== 32) throw new Error(`@vonall/storage: the storage key ${id} must be 32 bytes`);
+		}
+		if (new Set(given.map(({ id }) => id)).size !== given.length) throw new Error("@vonall/storage: two storage keys have the same id");
+		loaded = given;
 		return loaded;
 	}
 
@@ -105,7 +113,9 @@ export function createFileStorage(options: FileStorageOptions): FileStorage {
 			const target = pathOf(id);
 			const encrypted = encrypt(data, id, keys()[0], magic);
 			await mkdir(dir, { recursive: true });
-			await writeFile(target, encrypted);
+			// Under another name first: a file with its final name is always whole
+			await writeFile(`${target}.partial`, encrypted);
+			await rename(`${target}.partial`, target);
 			return { id, path: target, size: data.byteLength };
 		},
 

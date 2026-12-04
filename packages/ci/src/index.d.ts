@@ -31,4 +31,7 @@ export function foldFragments(changelog: string, fragments: { name: string; text
 export function cutRelease(changelog: string, version: string, date: string): { changelog: string; notes: string };
 
 /** The version after the last tag: the next patch, or the next minor for a feature when `features` is "minor". */
+/** A package.json's text with its own (top-level) version set; unchanged when it has none. */
+export function withVersion(manifest: string, version: string): string;
+
 export function nextVersion(last: string | null | undefined, changelog: string, options?: { features?: "minor" | "patch"; first?: string }): string;

@@ -111,6 +111,15 @@ describe("retry", () => {
 });
 
 describe("fetchWithRetry", () => {
+	it("logs the address without its query and login", async () => {
+		const warn = vi.fn();
+		const failing = vi.fn(async () => new Response("", { status: 503 }));
+		await expect(fetchWithRetry("PDF", "https://user:pw@pdf.example/x?token=secret#part", {}, { fetch: failing, sleep: async () => {}, attempts: 2, log: { warn } as never })).rejects.toThrow();
+		expect(warn).toHaveBeenCalled();
+		expect(JSON.stringify(warn.mock.calls)).not.toMatch(/secret|pw@/);
+		expect(warn.mock.calls[0][1]).toEqual({ url: "https://pdf.example/x" });
+	});
+
 	const sleep = async () => {};
 
 	it("returns a refused request at once: a 4xx will not pass by itself", async () => {

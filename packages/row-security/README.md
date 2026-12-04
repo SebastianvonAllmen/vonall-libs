@@ -48,13 +48,26 @@ not restrict.
 ## Two logins
 
 The app must not run as a superuser or as the owner of the tables: SQL run as the app (an injection) could then
-`RESET ROLE`, switch row security off, drop the policies, create roles or run `COPY … TO PROGRAM`. So:
+switch row security off, drop the policies, create roles or run `COPY … TO PROGRAM`. So:
 
 | Login | Used by | Is |
 | --- | --- | --- |
 | the owner (`MIGRATION_DATABASE_URL`) | migrations, backups, restores | a superuser, owns the tables |
 | the app (`DATABASE_URL`) | the running app | `NOSUPERUSER`, not the owner, `BYPASSRLS`, member of `role`, rights on the rows only |
 | `role` | a signed-in user's request, per query | `NOLOGIN`, no `BYPASSRLS`: the policies apply |
+
+## What it does not do
+
+Row security here catches the query that forgot its condition: it returns the user's rows instead of everyone's. It
+is no wall against SQL injection. Whoever gets their own SQL run inside a request can leave the role (`RESET ROLE`)
+or change the settings, and then reads what the app's login reads: every row. The two logins limit that to rows; they
+keep the policies, the tables, the roles and the server out of reach.
+
+A view reads as its owner, past the policies. The role therefore gets no rights on a view unless it is created
+`WITH (security_invoker = true)`, and none on a materialized view.
+
+The app login's password is sent to the database as a parameter when the migrations set the login up: a server that
+logs parameters (`log_parameter_max_length`, `log_statement = 'all'` with bind logging) writes it to its log.
 
 After every migration, as the owner:
 

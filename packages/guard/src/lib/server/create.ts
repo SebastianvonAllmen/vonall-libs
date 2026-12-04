@@ -12,7 +12,7 @@
 import { error, redirect, type RequestEvent } from "@sveltejs/kit";
 import { command, form, getRequestEvent, query, type RemoteCommand, type RemoteForm, type RemoteFormInput, type RemoteFormInvalidField, type RemoteQueryFunction } from "$app/server";
 import type { StandardSchemaV1 } from "@standard-schema/spec";
-import { guardRefusal, type Access, type Guard, type GuardRefusal, type PermissionOf } from "#lib/access.js";
+import { assertGuard, guardRefusal, type Access, type Guard, type GuardRefusal, type PermissionOf } from "#lib/access.js";
 import { m } from "#lib/messages.js";
 import { createReturnTo, type ReturnTo } from "#lib/returnTo.js";
 
@@ -152,6 +152,8 @@ export function createGuards<A extends Access<PermissionOf<A>>>(options: GuardsO
 	}
 
 	function guardedQuery(guard: Guard<A, never>, ...rest: unknown[]): unknown {
+		// At declaration: a misspelt guard stops the app at start, not at the first call
+		assertGuard(guard);
 		const g = guard as Guard<A, unknown>;
 		if (rest.length === 1) {
 			const fn = rest[0] as NoArgHandler<A>;
@@ -161,12 +163,16 @@ export function createGuards<A extends Access<PermissionOf<A>>>(options: GuardsO
 		return query(schema, async (arg) => fn(arg, await authorize(g, [arg])));
 	}
 	guardedQuery.batch = (guard: Guard<A, never>, schema: StandardSchemaV1, fn: unknown): unknown => {
+		// At declaration: a misspelt guard stops the app at start, not at the first call
+		assertGuard(guard);
 		const g = guard as Guard<A, unknown>;
 		const handler = fn as BatchHandler<A>;
 		return query.batch(schema, async (args) => handler(args, await authorize(g, args)));
 	};
 
 	function guardedCommand(guard: Guard<A, never>, ...rest: unknown[]): unknown {
+		// At declaration: a misspelt guard stops the app at start, not at the first call
+		assertGuard(guard);
 		const g = guard as Guard<A, unknown>;
 		if (rest.length === 1) {
 			const fn = rest[0] as NoArgHandler<A>;
@@ -177,6 +183,8 @@ export function createGuards<A extends Access<PermissionOf<A>>>(options: GuardsO
 	}
 
 	function guardedForm(guard: Guard<A, never>, ...rest: unknown[]): unknown {
+		// At declaration: a misspelt guard stops the app at start, not at the first call
+		assertGuard(guard);
 		const g = guard as Guard<A, unknown>;
 		if (rest.length === 1) {
 			const fn = rest[0] as NoArgHandler<A>;

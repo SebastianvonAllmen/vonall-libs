@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { guardAllows, roleAccess, self, signedIn, splitRoles, viaOf, type Guard } from "./access";
+import { assertGuard, guardAllows, guardRefusal, roleAccess, self, signedIn, splitRoles, viaOf, type Guard } from "./access";
 
 type Permission = { templates?: ("view" | "review" | "release" | "create")[]; member?: "list"[] };
 
@@ -102,5 +102,29 @@ describe("viaOf", () => {
 		expect(viaOf("/_app/remote/1a2b3c/getBoats")).toBe("getBoats");
 		expect(viaOf("/boats/3", "/boats/[id]")).toBe("/boats/[id]");
 		expect(viaOf("/boats/3", null)).toBe("/boats/3");
+	});
+});
+
+describe("an odd guard", () => {
+	const access = { user: { id: "u" }, isPlatformAdmin: false, canAny: () => false };
+	const PERMS = {} as Record<string, string>;
+
+	it("never means allowed: it throws", async () => {
+		const odd: unknown[] = [{ permission: PERMS.boatEdit }, { permission: [undefined] }, { permission: null }, { permissions: ["x"] }, { check: undefined }, { check: null }, { platformAdmin: false }, { platformAdmin: undefined }, "admin", [], 1, null, undefined];
+		for (const guard of odd) {
+			expect(() => assertGuard(guard), JSON.stringify(guard)).toThrow("@vonall/guard");
+			await expect(guardRefusal(guard as never, access, [undefined]), JSON.stringify(guard)).rejects.toThrow("@vonall/guard");
+		}
+	});
+
+	it("takes every proper one", () => {
+		for (const guard of [signedIn, {}, { permission: "a" }, { permission: ["a", "b"] }, { platformAdmin: true }, { check: () => true }, { permission: "a", platformAdmin: true, check: () => true }]) {
+			expect(() => assertGuard(guard)).not.toThrow();
+		}
+	});
+
+	it("refuses a check that was asked nothing (an empty batch)", async () => {
+		expect(await guardRefusal({ check: () => true }, access, [])).toEqual({ refused: "check", check: "check" });
+		expect(await guardRefusal({}, access, [])).toBeNull();
 	});
 });

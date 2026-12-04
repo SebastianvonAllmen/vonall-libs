@@ -120,6 +120,8 @@ exit 0
 		return { status: result.status, log, docker, deployed };
 	}
 
+	const RUNNING = { STUB_RUNNING: "db-backup backup" };
+
 	it("does nothing without a release tag", () => {
 		expect(deploy()).toMatchObject({ status: 0, log: "", docker: "", deployed: null });
 	});
@@ -163,10 +165,80 @@ exit 0
 		git(dev, "commit", "-q", "-am", "unreviewed");
 		git(dev, "tag", "v2.0.0");
 		git(dev, "push", "-q", "origin", "v2.0.0");
-		const result = deploy();
+		const result = deploy(RUNNING);
 		expect(result).toMatchObject({ status: 1, deployed: "v1.0.0" });
-		expect(result.log).toMatch(/ERROR not deploying v2\.0\.0: its commit [0-9a-f]+ is not on main/);
+		expect(result.log).toMatch(/ERROR not deploying v2\.0\.0 \(its commit [0-9a-f]+ is not on main\)/);
 		expect(readFileSync(join(server, "compose.yml"), "utf8")).toContain("# v1.0.0");
+		// Said once, not every five minutes
+		expect(deploy(RUNNING).log.match(/not deploying v2\.0\.0/g)).toHaveLength(1);
+
+		// It does not hold up a release below it
+		git(dev, "checkout", "-q", "main");
+		release("v1.0.1");
+		expect(deploy(RUNNING)).toMatchObject({ status: 0, deployed: "v1.0.1" });
+
+		// Deleted on origin, it is gone here too
+		git(dev, "push", "-q", "origin", ":refs/tags/v2.0.0");
+		expect(deploy(RUNNING).status).toBe(0);
+		expect(git(server, "tag", "--list", "v2.0.0")).toBe("");
+	});
+
+	it("takes a pre-release for no release", () => {
+		release("v1.3.0-rc1");
+		expect(deploy()).toMatchObject({ status: 0, deployed: null, docker: "" });
+		release("v1.3.0");
+		expect(deploy()).toMatchObject({ status: 0, deployed: "v1.3.0" });
+	});
+
+	it("does not deploy without a backup once something is deployed, unless told to", () => {
+		release("v1.0.0");
+		deploy();
+		release("v1.0.1");
+		const refused = deploy();
+		expect(refused).toMatchObject({ status: 1, deployed: "v1.0.0" });
+		expect(refused.log).toContain("ERROR not deploying v1.0.1: the backup services (db-backup, backup) do not run");
+		expect(refused.docker.match(/compose pull/g)).toHaveLength(1);
+		expect(readFileSync(join(server, "compose.yml"), "utf8")).toContain("# v1.0.0");
+		// One of the two is not enough
+		expect(deploy({ STUB_RUNNING: "db-backup" })).toMatchObject({ status: 1, deployed: "v1.0.0" });
+
+		const forced = deploy({ DEPLOY_WITHOUT_BACKUP: "1" });
+		expect(forced).toMatchObject({ status: 0, deployed: "v1.0.1" });
+		expect(forced.log).toContain("DEPLOY_WITHOUT_BACKUP=1 is set");
+	});
+
+	it("does not go back to older code under a higher tag", () => {
+		release("v1.0.0");
+		release("v1.1.0");
+		deploy();
+		git(dev, "tag", "v1.1.1", "v1.0.0");
+		git(dev, "push", "-q", "origin", "v1.1.1");
+		const result = deploy(RUNNING);
+		expect(result).toMatchObject({ status: 1, deployed: "v1.1.0" });
+		expect(result.log).toContain("v1.1.1 (it does not continue v1.1.0: it sits on older code)");
+	});
+
+	it("says when starting fails, tries again, and takes the backup only once", () => {
+		release("v1.0.0");
+		deploy();
+		release("v1.1.0");
+		const failed = deploy({ ...RUNNING, STUB_FAIL: "compose up" });
+		expect(failed).toMatchObject({ status: 1, deployed: "v1.0.0" });
+		expect(failed.log).toContain("ERROR starting v1.1.0 failed");
+		const again = deploy({ ...RUNNING, STUB_FAIL: "compose up" });
+		expect(again.docker.match(/exec -T db-backup/g)).toHaveLength(1);
+		expect(again.log).toContain("the one written for v1.1.0 less than an hour ago");
+		expect(deploy(RUNNING)).toMatchObject({ status: 0, deployed: "v1.1.0" });
+	});
+
+	it("goes back to where it was when the first deploy cannot pull, and reads an empty deployed-tag as none", () => {
+		release("v1.0.0");
+		mkdirSync(join(server, "var"), { recursive: true });
+		writeFileSync(join(server, "var/deployed-tag"), "");
+		const result = deploy({ STUB_FAIL: "compose pull" });
+		expect(result.status).toBe(1);
+		expect(result.log).toContain("going back to none (main)");
+		expect(git(server, "symbolic-ref", "--short", "HEAD")).toBe("main");
 	});
 
 	it("refuses a checkout with local changes", () => {
@@ -181,11 +253,11 @@ exit 0
 		release("v1.0.0");
 		deploy();
 		release("v1.1.0");
-		const result = deploy({ STUB_FAIL: "compose pull" });
+		const result = deploy({ ...RUNNING, STUB_FAIL: "compose pull" });
 		expect(result).toMatchObject({ status: 1, deployed: "v1.0.0" });
 		expect(result.log).toContain("ERROR pulling the images of v1.1.0 failed: going back to v1.0.0");
 		expect(readFileSync(join(server, "compose.yml"), "utf8")).toContain("# v1.0.0");
-		expect(deploy()).toMatchObject({ status: 0, deployed: "v1.1.0" });
+		expect(deploy(RUNNING)).toMatchObject({ status: 0, deployed: "v1.1.0" });
 	});
 
 	it("reads the branch and the services from deploy-kit.conf", () => {
@@ -217,6 +289,16 @@ describe("install-deploy-timer.sh", () => {
 		const result = dryRun("NAME=boat-log\n");
 		expect(result.status).toBe(0);
 		expect(result.stdout).toContain("boat-log-deploy.{service,timer}");
+	});
+
+	it("refuses a checkout whose path would break the unit file", () => {
+		const spaced = join(dir, "my server");
+		mkdirSync(spaced);
+		sync(spaced);
+		writeFileSync(join(spaced, "deploy-kit.conf"), "NAME=boat-log\n");
+		const result = spawnSync("bash", [join(spaced, "scripts/install-deploy-timer.sh")], { env: { ...process.env, DRY_RUN: "1" }, encoding: "utf8" });
+		expect(result.status).toBe(2);
+		expect(result.stderr).toContain("The path of the checkout");
 	});
 
 	it("asks for the name, and refuses one that is no unit name", () => {
@@ -287,6 +369,33 @@ describe("ops/db-backup/backup.sh", () => {
 		expect(dumps("last")).toHaveLength(2);
 		expect(dumps("last")).toContain("app-20991231-000000.dump");
 		expect(readdirSync(join(backups, "last")).filter((f) => f.endsWith(".partial"))).toEqual([]);
+	});
+
+	it("never deletes another database's dumps", () => {
+		for (const folder of ["last", "daily", "weekly", "monthly"]) mkdirSync(join(backups, folder), { recursive: true });
+		const threeDaysAgo = new Date(Date.now() - 3 * 24 * 3600 * 1000);
+		// Its dumps have failed for three days: the one in last/ is all it has
+		for (const name of ["other-20200101-000000.dump", "app-1-20200101-000000.dump", ".other-20200101-000000.dump.partial", "notes.txt"]) {
+			writeFileSync(join(backups, "last", name), "another database");
+			utimesSync(join(backups, "last", name), threeDaysAgo, threeDaysAgo);
+		}
+		// "a.b" as a pattern would also match "a-b"
+		for (let day = 1; day <= 9; day++) writeFileSync(join(backups, "daily", `a-b-2020010${day}.dump`), "old");
+		for (let day = 1; day <= 9; day++) writeFileSync(join(backups, "daily", `app-1-2020010${day}.dump`), "old");
+
+		expect(dump().status).toBe(0);
+		expect(dump({ PGDATABASE: "a.b" }).status).toBe(0);
+		expect(readdirSync(join(backups, "last"))).toEqual(expect.arrayContaining(["other-20200101-000000.dump", "app-1-20200101-000000.dump", ".other-20200101-000000.dump.partial", "notes.txt"]));
+		expect(dumps("daily").filter((f) => f.startsWith("a-b-"))).toHaveLength(9);
+		expect(dumps("daily").filter((f) => f.startsWith("app-1-"))).toHaveLength(9);
+	});
+
+	it("refuses a database name that would not be a safe file name", () => {
+		for (const name of ["a/b", "a b", "a*", "-a", ".a"]) {
+			const result = dump({ PGDATABASE: name });
+			expect(result.status, name).toBe(2);
+			expect(result.stderr).toContain("PGDATABASE may hold");
+		}
 	});
 
 	it("leaves no dump behind when pg_dump fails", () => {

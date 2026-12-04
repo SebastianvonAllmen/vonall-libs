@@ -56,8 +56,9 @@ export function twoFactorPolicy(options: TwoFactorPolicyOptions): TwoFactorPolic
 		setupPath,
 		loginsAllowed,
 		owes,
-		required: (state) => owes(state) && state.loginsWithoutTwoFactor > loginsAllowed,
-		loginsLeft: (loginsWithoutTwoFactor) => Math.max(0, loginsAllowed - loginsWithoutTwoFactor),
+		// A count that is no number (a column left empty) counts as used up: the second factor is then due
+		required: (state) => owes(state) && !(Number(state.loginsWithoutTwoFactor ?? NaN) <= loginsAllowed),
+		loginsLeft: (loginsWithoutTwoFactor) => Math.max(0, loginsAllowed - Number(loginsWithoutTwoFactor ?? NaN)) || 0,
 		whileRequired(method, pathname, isRemoteRequest) {
 			if (isRemoteRequest) return "redirect";
 			const path = pathname.replace(/\/+$/, "") || "/";

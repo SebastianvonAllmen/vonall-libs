@@ -60,6 +60,8 @@ export function architecture(options = {}) {
 		importNames: BARE,
 		message: `Use ${remoteExports.filter((name) => !BARE.includes(name)).join(", ") || "the guarded functions"} (${guardsModule}): they require a signed-in user and a guard.`,
 	};
+	const internal = { name: "@sveltejs/kit/internal/server", message: unguarded.message };
+	const sameName = `${names} must be the imported functions themselves: no other function under one of these names, and none made in the file.`;
 	const exportsOnly = `A .remote.ts file may only export calls of ${names}. Keep helpers unexported or move them to a module.`;
 	const allowed = `/^(${remoteExports.join("|")})$/`;
 
@@ -123,10 +125,11 @@ export function architecture(options = {}) {
 	blocks.push({
 		// SvelteKit only lets a .remote.ts file export remote functions; anything else fails at build
 		name: "vonall/remote-files",
-		files: ["**/*.remote.ts"],
+		// Every name SvelteKit takes for a remote module (its pattern is /[/.]remote\.[^/]+$/), not only .remote.ts
+		files: ["**/*.remote.*", "**/remote.*"],
 		rules: {
 			// Replaces the database blocks above for these files, so it repeats the database paths
-			"@typescript-eslint/no-restricted-imports": ["error", { paths: bareRemoteFunctions ? dbPaths : [...dbPaths, unguarded] }],
+			"@typescript-eslint/no-restricted-imports": ["error", { paths: bareRemoteFunctions ? dbPaths : [...dbPaths, unguarded, internal] }],
 			// Replaces the conventions block, so it repeats NATIVE_PRIVATE
 			"no-restricted-syntax": [
 				"error",
@@ -136,10 +139,21 @@ export function architecture(options = {}) {
 				{ selector: "ExportNamedDeclaration[declaration=null][exportKind!='type']", message: exportsOnly },
 				{ selector: "ExportDefaultDeclaration", message: exportsOnly },
 				{ selector: "ExportAllDeclaration", message: exportsOnly },
+				{ selector: "ExportNamedDeclaration > :matches(ClassDeclaration, TSEnumDeclaration, TSModuleDeclaration)", message: exportsOnly },
+				{ selector: "TSExportAssignment", message: exportsOnly },
+				// `export let a;` is filled later, with anything
+				{ selector: "ExportNamedDeclaration > VariableDeclaration[kind!='const']", message: exportsOnly },
+				{ selector: "ExportNamedDeclaration > VariableDeclaration > VariableDeclarator[init=null]", message: exportsOnly },
 				{
-					selector: `ExportNamedDeclaration > VariableDeclaration > VariableDeclarator > .init:not(CallExpression[callee.name=${allowed}]):not(CallExpression[callee.object.name=${allowed}])`,
+					selector: `ExportNamedDeclaration > VariableDeclaration > VariableDeclarator > .init:not(CallExpression[callee.name=${allowed}]):not(CallExpression[callee.type='MemberExpression'][callee.computed=false][callee.object.name=${allowed}][callee.property.name='batch'])`,
 					message: exportsOnly,
 				},
+				// The rule goes by the name, so the name must be the real one: not another function imported under it,
+				// and nothing the file makes itself
+				...remoteExports.map((name) => ({ selector: `ImportSpecifier[local.name='${name}'][imported.name!='${name}']`, message: sameName })),
+				{ selector: `:matches(VariableDeclarator, FunctionDeclaration, ClassDeclaration, TSImportEqualsDeclaration)[id.name=${allowed}]`, message: sameName },
+				{ selector: `ObjectPattern > Property[value.name=${allowed}], ObjectPattern > Property[value.left.name=${allowed}], ImportDefaultSpecifier[local.name=${allowed}], ImportNamespaceSpecifier[local.name=${allowed}]`, message: sameName },
+				...(bareRemoteFunctions ? [] : [{ selector: "ImportExpression[source.value='$app/server'], TSImportEqualsDeclaration[moduleReference.expression.value='$app/server']", message: unguarded.message }]),
 			],
 		},
 	});

@@ -64,12 +64,18 @@ export function createRowSecurity<Context>(options: RowSecurityOptions<Context>)
 
 	// $1 is the role, then one parameter per setting
 	const APPLY = `SELECT set_config('role', $1, false)${keys.map((key, i) => `, set_config('${namespace}.${key}', $${i + 2}, false)`).join("")}`;
-	const RESET = `RESET ROLE${keys.length > 0 ? `; SELECT ${keys.map((key) => `set_config('${namespace}.${key}', '', false)`).join(", ")}` : ""}`;
+	// ROLLBACK first: a connection given back inside a transaction would keep the settings of that transaction's
+	// start once the next user's transaction ends (outside a transaction it only warns)
+	const RESET = `ROLLBACK; RESET ROLE${keys.length > 0 ? `; SELECT ${keys.map((key) => `set_config('${namespace}.${key}', '', false)`).join(", ")}` : ""}`;
 
 	function values(context: Context): string[] {
 		return keys.map((key) => {
 			const value = options.settings[key](context);
-			return Array.isArray(value) ? value.join(",") : (value ?? "");
+			if (!Array.isArray(value)) return value ?? "";
+			// A list travels comma-separated: an entry with a comma would read as two
+			const odd = value.find((entry) => entry.includes(","));
+			if (odd !== undefined) throw new Error(`@vonall/row-security: the setting ${key} has an entry with a comma ("${odd}")`);
+			return value.join(",");
 		});
 	}
 
@@ -93,7 +99,10 @@ export function createRowSecurity<Context>(options: RowSecurityOptions<Context>)
 			}
 			const release: Release = client.release.bind(client);
 			client.release = (err) => {
-				client.release = release;
+				// A second release throws at once, as pg's own does
+				client.release = () => {
+					throw new Error("Release called on client which has already been released to the pool.");
+				};
 				if (err) return release(err);
 				// A connection that cannot be switched back is closed instead of reused
 				client.query(RESET).then(
@@ -104,20 +113,27 @@ export function createRowSecurity<Context>(options: RowSecurityOptions<Context>)
 			return client;
 		}
 
-		// pg.Pool's own query() takes its connection through connect(callback), which stays untouched
+		// Both forms: with a callback too (pg.Pool's own query() takes its connection that way) a connection inside a
+		// request is the user's
 		override connect(): Promise<pg.PoolClient>;
 		override connect(callback: Parameters<pg.Pool["connect"]>[0]): void;
 		override connect(callback?: Parameters<pg.Pool["connect"]>[0]): Promise<pg.PoolClient> | void {
-			if (callback) return super.connect(callback);
 			const context = current();
-			return context ? this.#connectAs(context) : super.connect();
+			if (context === null) return callback ? super.connect(callback) : super.connect();
+			const connecting = this.#connectAs(context);
+			if (!callback) return connecting;
+			connecting.then(
+				(client) => callback(undefined, client, client.release),
+				(error) => callback(error, undefined, () => {}),
+			);
 		}
 
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any -- pg.Pool.query has a dozen overloads
 		override query(...args: any[]): any {
 			const context = current();
 			const run = super.query as (...a: unknown[]) => unknown;
-			if (!context || typeof args.at(-1) === "function") return run.apply(this, args);
+			// Outside a request as pg does it; with a callback too, which then takes its connection through connect() above
+			if (context === null || typeof args.at(-1) === "function") return run.apply(this, args);
 			return (async () => {
 				const client = await this.#connectAs(context);
 				try {

@@ -29,7 +29,8 @@ export type Coverage = {
 };
 
 function read(dir: string, extension: string): string {
-	return readdirSync(dir)
+	// Subfolders too: a table in one is a table
+	return readdirSync(dir, { recursive: true, encoding: "utf8" })
 		.filter((file) => file.endsWith(extension))
 		.map((file) => readFileSync(join(dir, file), "utf8"))
 		.join("\n");

@@ -38,10 +38,15 @@ for path in .env $SCRATCH; do
 	[[ ! -e "$path" ]] || { echo "Refusing to run: $path exists here. Use a fresh clone." >&2; exit 2; }
 done
 for dir in $VAR_DIRS; do
-	[[ -z "$(ls -A "var/$dir" 2>/dev/null)" ]] || { echo "Refusing to run: var/$dir is not empty. Use a fresh clone." >&2; exit 2; }
+	# One that cannot be read counts as not empty
+	if [[ -e "var/$dir" ]] && ! { [[ -r "var/$dir" && -x "var/$dir" ]] && [[ -z "$(ls -A "var/$dir")" ]]; }; then
+		echo "Refusing to run: var/$dir is not empty. Use a fresh clone." >&2
+		exit 2
+	fi
 done
 
-export COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-${NAME:-deploy-kit}-restore-test}"
+# A project of its own, whatever the shell says: `down -v` at the end must never meet a real project's volumes
+export COMPOSE_PROJECT_NAME="${NAME:-deploy-kit}-restore-test"
 if [[ -n "${RESTORE_TEST_COMPOSE_FILE:-}" ]]; then export COMPOSE_FILE="$RESTORE_TEST_COMPOSE_FILE"; fi
 # Inside the checkout: with docker-in-docker (CI) the daemon sees only the build directory, a
 # bind mount of a path elsewhere (the age key for restore.sh) becomes an empty directory.
@@ -68,8 +73,13 @@ for path in $SCRATCH; do
 	mkdir -p "$(dirname "$path")"
 	echo "test-key" >"$path"
 done
-# shellcheck disable=SC1091
-set -a; source ./.env; set +a
+# One value of the compose project's .env. The file is read, not run: compose's format is not the shell's
+# (`MAIL_FROM=App <noreply@example.com>`), and a line of it must not become a command here
+env_value() {
+	sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*//p" .env | tail -n 1 | sed -e 's/[[:space:]]*$//' -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'\$/\1/"
+}
+DB_USER="$(env_value DB_USER)"
+DB_NAME="$(env_value DB_NAME)"
 : "${DB_USER:?DB_USER is missing in $ENV_TEMPLATE}" "${DB_NAME:?DB_NAME is missing in $ENV_TEMPLATE}"
 
 echo "==> Starting $SERVICES"

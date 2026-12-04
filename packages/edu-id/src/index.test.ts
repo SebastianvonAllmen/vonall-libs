@@ -46,7 +46,9 @@ describe("exchangeCode", () => {
 		const fetch = answer({ access_token: "a" });
 		await exchangeCode({ clientId: "c", kid: "k", privateKey: pem, tokenUrl: TOKEN_URL, code: "x", redirectURI: "https://app.example/cb", fetch });
 		expect((fetch.mock.calls[0][1]!.body as URLSearchParams).has("code_verifier")).toBe(false);
-		await expect(exchangeCode({ clientId: "c", kid: "k", privateKey: pem, tokenUrl: TOKEN_URL, code: "x", redirectURI: "https://app.example/cb", fetch: answer("invalid_client", 401) })).rejects.toThrow("401: invalid_client");
+		await expect(exchangeCode({ clientId: "c", kid: "k", privateKey: pem, tokenUrl: TOKEN_URL, code: "x", redirectURI: "https://app.example/cb", fetch: answer({ error: "invalid_client", error_description: "the assertion eyJ… was refused" }, 401) })).rejects.toThrow(/401: invalid_client$/);
+		// What is no error name stays out of the message
+		await expect(exchangeCode({ clientId: "c", kid: "k", privateKey: pem, tokenUrl: TOKEN_URL, code: "x", redirectURI: "https://app.example/cb", fetch: answer("<html>secret</html>", 500) })).rejects.toThrow(/answered 500$/);
 	});
 });
 
@@ -64,6 +66,7 @@ describe("eduIdProvider", () => {
 		expect(accountSubject({ profile: { id: "1", sub: "2" } })).toBe("1");
 		expect(accountSubject({ profile: { sub: "2" } })).toBe("2");
 		expect(() => accountSubject({ profile: { sub: "" } })).toThrow("no subject");
+		expect(() => accountSubject({ profile: { sub: { a: 1 } } })).toThrow("no subject");
 	});
 
 	it("reads the key only at a login, and proves the client to its own token endpoint", async () => {

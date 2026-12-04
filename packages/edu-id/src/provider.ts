@@ -12,6 +12,8 @@ export type EduIdOptions = {
 	clientId: string;
 	/** The id of the key whose public half the Resource Registry holds. */
 	kid: string;
+	/** The algorithm of the key. Default "ES256"; "RS256" for an RSA key. */
+	alg?: string;
 	/** The private key (PEM, the PEM in base64, or a KeyObject), or how to read it; read at the first login, not at start. */
 	privateKey: string | KeyObject | (() => string | KeyObject);
 	/** Log in against the test instance (login.test.eduid.ch). */
@@ -55,13 +57,15 @@ export function eduIdProvider(options: EduIdOptions): EduIdProvider {
 		// are found again. 1.7 alone reads only `id`, which edu-ID does not send
 		accountSubject: ({ profile }) => {
 			const subject = profile.id ?? profile.sub;
-			if (subject === null || subject === undefined || subject === "") throw new Error("SWITCH edu-ID sent no subject");
+			// Only a text or a number names an account: String() of an object is "[object Object]" for every user
+			if ((typeof subject !== "string" && typeof subject !== "number") || subject === "") throw new Error("SWITCH edu-ID sent no subject");
 			return String(subject);
 		},
 		getToken: ({ code, redirectURI, codeVerifier }) =>
 			exchangeCode({
 				clientId: options.clientId,
 				kid: options.kid,
+				alg: options.alg,
 				privateKey: typeof options.privateKey === "function" ? options.privateKey() : options.privateKey,
 				tokenUrl,
 				code,

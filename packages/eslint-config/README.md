@@ -4,7 +4,7 @@ The architecture of a SvelteKit app as ESLint rules, so nobody and no agent leav
 
 | Rule | Why |
 | --- | --- |
-| A `.remote.ts` file exports only calls of the guarded functions | Every remote function says who may call it. `export function`, `export { a }`, `export default`, `export *` and constants are refused. |
+| A remote module (`*.remote.*`, `remote.*`) exports only calls of the guarded functions | Every remote function says who may call it. `export function`, `export { a }`, `export default`, `export *`, classes and constants are refused, and so is another function under a guard's name. The rule goes by names: it cannot tell what a module other than yours exports as `guardedQuery`. |
 | A `.remote.ts` file may not import SvelteKit's own `query`, `command`, `form`, `prerender` | They check nothing. |
 | Only the database layer imports `drizzle-orm` and the db module | Queries live in repositories. Types may be imported anywhere. |
 | Server code does not import `*.remote` modules | Their login check fails outside a logged-in request (sign-in hooks, jobs). |

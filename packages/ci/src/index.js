@@ -94,4 +94,4 @@ function unquote(value) {
 	return value.replace(/^(["'])(.*)\1$/, "$2");
 }
 
-export { SECTION_ORDER, cutRelease, foldFragments, nextVersion } from "./changelog.js";
+export { SECTION_ORDER, cutRelease, foldFragments, nextVersion, withVersion } from "./changelog.js";
