@@ -22,3 +22,15 @@ await mailer.send({ to, subject, text, html: renderMail(MyTemplate, { link, appN
 A template is a Svelte component around `EmailLayout` (`title`, `link`, `buttonLabel`, `appName`, `appLink`, content
 as children). Strings the layout owns ("Or use this link:", "Open <app>") come in English and German;
 `configureMailMessages({ locale, overrides })` picks them. Tests pass a `transport` instead of SMTP.
+
+| Need | How |
+| --- | --- |
+| A relay that takes mails by network, without a login | `smtp: { host }` and `from`; no `user`, no `password` |
+| A sender with a name | `from: { name: "Blueprint", address: "noreply@example.org" }` |
+| A file with the mail | `send({ …, attachments: [{ filename, content, contentType }] })` |
+| A logo that shows everywhere | `createMailer({ inline: [{ filename, content, contentType, cid: "logo@app" }] })` and `<img src="cid:logo@app">` in the template: the picture is sent along only with mails that show it |
+| Why mail is off | `mailer.problem`, e.g. `"not set: SMTP_HOST, SMTP_PASSWORD"` |
+| Plain text written in an indented template literal | `unindent(text)` |
+
+`smtpSettings(vars)` is the check behind `enabled`, for a status page: port 465 means TLS from the first byte, every
+other port requires STARTTLS, and half a login is an error.

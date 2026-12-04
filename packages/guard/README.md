@@ -11,7 +11,7 @@ written (the lint rule below), so a forgotten check is a lint error, not a leak.
 import { configureGuardMessages, createReturnTo, roleAccess, splitRoles } from "@vonall/guard";
 import { createGuards } from "@vonall/guard/server";
 
-configureGuardMessages({ locale: "de" });
+configureGuardMessages({ locale: "de-CH" });
 export const returnTo = createReturnTo({ home: "/home" }); // login "/auth/login", parameter "redirectTo"
 
 export const { guardedQuery, guardedCommand, guardedForm, publicQuery, accessOf, requireAccess, requirePermission, forbidden } =

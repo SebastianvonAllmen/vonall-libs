@@ -180,6 +180,9 @@ importers:
       '@standard-schema/spec':
         specifier: ^1.1.0
         version: 1.1.0
+      '@vonall/messages':
+        specifier: workspace:^
+        version: link:../messages
     devDependencies:
       '@sveltejs/kit':
         specifier: ^3.1.0
