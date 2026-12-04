@@ -1,0 +1,7 @@
+---
+"@vonall/auth-policies": minor
+---
+
+First release: `sessionPolicy` (idle time and longest duration of a login), `twoFactorPolicy` (2FA as a duty, and what
+a login without it may reach), `emailProven`/`owesEmailVerification`/`linksProvingAddress`, `parseAdminEmails`,
+`isAdminEmail`, `withRole`, `maskEmail`.
