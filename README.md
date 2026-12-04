@@ -10,7 +10,8 @@ ADR 0005).
 | `@vonall/guard` | Guarded remote functions: every query, command and form says who may call it; page-load guards; safe login return paths. |
 | `@vonall/base` | Before the first feature: a structured logger, secrets from a file or the environment, retries with backoff, jobs, errors with an id. |
 | `@vonall/row-security` | Row-level security in PostgreSQL: a `pg` pool whose connections act as the user of the request, the SQL helpers for the policies, a test that finds unprotected tables. |
-| `@vonall/auth-policies` | The rules around a login as pure functions: session lifetime, 2FA as a duty, when an address is proven, admins by address. |
+| `@vonall/auth-policies` | The rules around a login as pure functions: session lifetime, 2FA as a duty, when an address is proven, admins by address, what an impersonating admin may do, logins as log entries. |
+| `@vonall/edu-id` | SWITCH edu-ID as a login for better-auth (`private_key_jwt`), and a person's unique ID at their organisation. |
 | `@vonall/storage` | Files on disk, encrypted and bound to their id; key rotation, a content check before anything is written. |
 | `@vonall/ci` | What a pipeline checks, as one command: every CI step locally, release notes from the changelog, accepted vulnerabilities that expire; pipeline templates. |
 | `@vonall/eslint-config` | The layers as lint rules: `.remote.ts` files export only guarded functions, queries live in repositories. |
