@@ -20,6 +20,22 @@ PostgreSQL 18, better-auth, neverthrow, Zod v4, Vitest, pnpm workspace, changese
 - `pnpm new <name>`: a package from `tooling/package-template/`, then `pnpm install`.
 - `pnpm changeset`: the changeset for a change (`.changeset/README.md`).
 
+## The documentation is for agents too
+
+A package's `README.md` is all an agent in a Product reads (`node_modules/@vonall/<name>/README.md`), so it must
+stand alone:
+
+- It starts with what the package is for, then a "Use" block that can be copied: the wiring file with its imports.
+- Every export a Product calls is named with its arguments; every option is in a table. What a function throws, and
+  what a caller does about it, is said.
+- What the package does not do is said, and where that is done instead.
+- An example is checked against the code and the pinned versions of what it calls (better-auth, SvelteKit, Drizzle),
+  never written from memory.
+- A new package gets its line in `README.md` (both tables) and in `llms.txt`.
+
+To test a README, give an agent a task in a scratch copy of the Factory with only `node_modules` to read, and ask
+where it had to guess; fix the README, not the agent's prompt.
+
 ## The contract every package keeps
 
 - One `create…()` taking explicit options; the Product's wiring file reads its `env.ts`/`config.ts` and passes

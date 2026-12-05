@@ -7,6 +7,11 @@ export type CoverageOptions = {
 	schemaDir: string;
 	/** The folder of the SQL migrations. */
 	migrationsDir: string;
+	/**
+	 * Tables the schema folder does not spell out as `pgTable("name"`: built by a function, or owned by a library
+	 * (better-auth's). They need a decision like every other.
+	 */
+	also?: string[];
 	/** Tables left without row security on purpose (guarded another way), each a decision worth a comment. */
 	without?: string[];
 	/** The file endings read. Defaults ".ts" and ".sql". */
@@ -16,7 +21,7 @@ export type CoverageOptions = {
 };
 
 export type Coverage = {
-	/** Every `pgTable("…")` of the schema */
+	/** Every `pgTable("…")` of the schema, and those of `also` */
 	tables: string[];
 	/** Every table a migration puts under row security */
 	protectedTables: string[];
@@ -45,8 +50,9 @@ function read(dir: string, extension: string): string {
  * A new table then fails the test until its migration calls `app_protect` for it or it is listed as left out.
  */
 export function rowSecurityCoverage(options: CoverageOptions): Coverage {
-	const { schemaDir, migrationsDir, without = [], schemaExtension = ".ts", protectFunction = "app_protect" } = options;
-	const tables = [...read(schemaDir, schemaExtension).matchAll(/pgTable\(\s*["']([^"']+)["']/g)].map((m) => m[1]);
+	const { schemaDir, migrationsDir, also = [], without = [], schemaExtension = ".ts", protectFunction = "app_protect" } = options;
+	const written = [...read(schemaDir, schemaExtension).matchAll(/pgTable\(\s*["']([^"']+)["']/g)].map((m) => m[1]);
+	const tables = [...new Set([...written, ...also])];
 	const protectedTables = [...read(migrationsDir, ".sql").matchAll(new RegExp(`${protectFunction}\\('([^']+)'`, "g"))].map((m) => m[1]);
 	return {
 		tables,

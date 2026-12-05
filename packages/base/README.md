@@ -17,7 +17,8 @@ import { dev } from "$app/env";
 import { createLogger } from "@vonall/base";
 
 export const logger = createLogger({ pretty: dev });
-logger.error("Sending failed", { to }, error, id);
+logger.warn("Mail is off", { reason }); // debug, info, warn: (message, context?)
+logger.error("Sending failed", { to }, error, id); // error: (message, context?, error?, id?)
 ```
 
 One JSON object per line in production (`level`, `message`, `context`, `error` with its cause chain, `id`,

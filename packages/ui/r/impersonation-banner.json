@@ -1,0 +1,20 @@
+{
+	"$schema": "https://shadcn-svelte.com/schema/registry-item.json",
+	"name": "impersonation-banner",
+	"title": "Impersonation banner",
+	"type": "registry:component",
+	"description": "The bar that says an admin is acting as someone else, with the button that ends it.",
+	"dependencies": [
+		"@lucide/svelte"
+	],
+	"devDependencies": [
+		"@lucide/svelte@^1.22.0"
+	],
+	"files": [
+		{
+			"content": "<!--\n\tThe bar that says an admin is acting as someone else, with the button that ends it. Show it on every page while\n\tthe session is an impersonation, above everything: nobody should forget whose account they are in.\n-->\n<script lang=\"ts\" module>\n\texport const en = { prefix: \"Impersonation: you are acting as\", stop: \"Stop\" };\n\texport const de: typeof en = { prefix: \"Impersonation: Sie handeln als\", stop: \"Beenden\" };\n</script>\n\n<script lang=\"ts\">\n\timport { UserRoundSearch } from \"@lucide/svelte\";\n\n\tlet {\n\t\tuser,\n\t\tstop,\n\t\tlabels = {},\n\t}: {\n\t\t/** The user the admin acts as */\n\t\tuser: { name: string; email: string };\n\t\t/** Ends the impersonation. Returns false when it failed; else the browser leaves the page */\n\t\tstop: () => Promise<boolean | void>;\n\t\tlabels?: Partial<typeof en>;\n\t} = $props();\n\n\tconst t = $derived({ ...en, ...labels });\n\n\tlet stopping = $state(false);\n\tasync function end() {\n\t\tstopping = true;\n\t\ttry {\n\t\t\t// Stays disabled while the browser leaves the page\n\t\t\tif ((await stop()) === false) stopping = false;\n\t\t} catch {\n\t\t\tstopping = false;\n\t\t}\n\t}\n</script>\n\n<!-- 2rem high: a layout that keeps it at the top counts that in, e.g. as --banner-height for a sidebar below it -->\n<div role=\"status\" data-testid=\"impersonation-banner\" class=\"flex h-8 items-center justify-center gap-2 bg-destructive px-3 text-sm text-white\">\n\t<UserRoundSearch class=\"size-4 shrink-0\" />\n\t<span class=\"truncate\">\n\t\t{t.prefix} <strong class=\"font-semibold\">{user.name}</strong>\n\t\t{#if user.name !== user.email}\n\t\t\t<span class=\"hidden sm:inline\">({user.email})</span>\n\t\t{/if}\n\t</span>\n\t<button type=\"button\" class=\"shrink-0 cursor-pointer font-semibold underline underline-offset-2 disabled:cursor-default disabled:opacity-60\" onclick={end} disabled={stopping}>\n\t\t{t.stop}\n\t</button>\n</div>\n",
+			"type": "registry:component",
+			"target": "impersonation-banner.svelte"
+		}
+	]
+}

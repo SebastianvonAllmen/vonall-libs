@@ -45,6 +45,31 @@ export const handle = ({ event, resolve }) =>
 Outside `run` (start, sign-in, jobs, webhooks) queries run as the app's own database login, which the policies do
 not restrict.
 
+At start, the app checks that the database can restrict requests:
+
+```ts
+const problem = await rowSecurity.missing(pool); // "the role myapp_user does not exist; …" | null
+if (problem && !dev) throw new Error(`Row security: ${problem}`); // never serve unrestricted
+if (problem) rowSecurity.disable(); // a development database without the role: say so in the log
+```
+
+## Adopting it in a Drizzle project
+
+1. `db.ts`: `createRowSecurity` and `drizzle(new rowSecurity.Pool(…))`, as above. `hooks.server.ts`: `run` around
+   `resolve`, after the handle that sets the user; `missing` at start.
+2. Every script that migrates a database (the migrator, and those that set up test and e2e databases) calls
+   `setUpDatabaseRoles(ownerPool, { role, appLogin })` after the migrations: see "Two logins".
+3. One migration holds the helpers. `drizzle-kit generate --custom --name row_security` makes an empty one; paste in
+   what `node -e 'import("@vonall/row-security/sql").then((m) => console.log(m.helperSql()))'` prints.
+4. Each table: after `drizzle-kit generate`, append `SELECT app_protect('<table>', $$reads$$, $$writes$$);` to the
+   generated migration, after a `--> statement-breakpoint` line. `probeTable` names one such table.
+5. The coverage test ("No table without a decision"), so the next table cannot be forgotten.
+
+Leave the tables unmarked in Drizzle (no `.enableRLS()`, no `pgPolicy`): `app_protect` enables row security and
+writes the policies, and `generate` works from its own snapshots, so it never touches them. `drizzle-kit push`
+compares with the live database and is not tested with this: on a database that must be protected, use the
+migrations.
+
 ## Two logins
 
 The app must not run as a superuser or as the owner of the tables: SQL run as the app (an injection) could then
@@ -132,6 +157,10 @@ it("covers every table", () => {
 ```
 
 A new table fails this test until its migration calls `app_protect` or the table is listed in `without`.
+
+It reads the files as text and finds `pgTable("name"` written out. Tables built another way (by a function, by a
+library such as better-auth's) go in `also: ["user", "account"]`, and then need their decision like the rest. Keep the
+test file outside the schema folder: drizzle-kit loads every file in there.
 
 ## Good to know
 

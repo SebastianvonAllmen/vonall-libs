@@ -37,6 +37,12 @@ describe("rowSecurityCoverage", () => {
 		expect(coverage.gone).toEqual([]);
 	});
 
+	it("counts the tables the schema folder does not spell out", () => {
+		const coverage = rowSecurityCoverage({ schemaDir, migrationsDir, also: ["account", "boat"], without: ["session", "log_entry"] });
+		expect(coverage.tables.sort()).toEqual(["account", "boat", "log_entry", "session"]);
+		expect(coverage.undecided).toEqual(["account"]);
+	});
+
 	it("finds a table listed twice and one that is gone", () => {
 		const coverage = rowSecurityCoverage({ schemaDir, migrationsDir, without: ["session", "boat", "log_entry", "harbour"] });
 		expect(coverage.undecided).toEqual([]);

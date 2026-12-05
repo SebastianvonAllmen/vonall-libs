@@ -4,11 +4,27 @@
 		"module": "esnext",
 		"moduleResolution": "bundler",
 		"target": "es2022",
-		"lib": ["es2023", "dom"],
+		"lib": [
+			"es2023",
+			"dom"
+		],
 		"noEmit": true,
 		"skipLibCheck": true,
 		"verbatimModuleSyntax": true,
-		"types": ["svelte"]
+		"types": [
+			"svelte"
+		],
+		"paths": {
+			"$lib": [
+				"./src/lib"
+			],
+			"$lib/*": [
+				"./src/lib/*"
+			]
+		}
 	},
-	"include": ["src/lib/registry/hooks", "vitest.config.ts"]
+	"include": [
+		"src",
+		"vitest.config.ts"
+	]
 }

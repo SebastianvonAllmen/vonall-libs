@@ -49,8 +49,52 @@ export const renameBoat = guardedCommand(
 	(input) => boatService.rename(input),
 );
 export const deleteUser = guardedCommand({ platformAdmin: true }, ID, (id) => userService.delete(id));
+// A command takes a File as it is (SvelteKit sends it along): no form needed for an upload
+export const uploadScan = guardedCommand(signedIn, z.object({ file: z.file().mime("application/pdf").max(25_000_000) }), ({ file }, access) => scanService.store(file, access.user.id));
 export const saveProfile = guardedForm({ check: (data, access) => self(data.userId, access) }, Profile, (data, issue) => …);
 ```
+
+## No roles, roles on the user, roles in an organization
+
+What `access` returns decides how much role management an app has. The guards stay the same.
+
+```ts
+// 1. No roles: signed in or not, plus rules per call. Every `permission` guard refuses
+access: ({ locals }) => (locals.user ? { user: locals.user, isPlatformAdmin: false, canAny: () => false } : null),
+
+// 2. Roles on the user (better-auth's admin plugin: user.role, "admin,editor")
+access: ({ locals }) =>
+	locals.user
+		? roleAccess({
+				user: locals.user,
+				roles: splitRoles(locals.user.role),
+				isPlatformAdmin: splitRoles(locals.user.role).includes("admin"),
+				grants: (role, permission: Permission) => roles[role]?.authorize(permission).success ?? false,
+			})
+		: null,
+
+// 3. Roles on the membership in the active organization (its organization plugin: member.role)
+access: async ({ locals }) => {
+	if (!locals.user || !locals.session) return null;
+	const organizationId = locals.session.activeOrganizationId ?? null;
+	const member = organizationId ? await memberRepo.ofUser(locals.user.id, organizationId) : null;
+	return {
+		...roleAccess({
+			user: locals.user,
+			roles: splitRoles(member?.role), // none for a user who is in no organization
+			isPlatformAdmin: splitRoles(locals.user.role).includes("admin"), // of the whole app, whatever the organization
+			grants: (role, permission: Permission) => roles[role]?.authorize(permission).success ?? false,
+		}),
+		organizationId, // handlers and checks get it typed
+	};
+},
+```
+
+`roles` is the app's own (`ac.newRole` of better-auth's access control), and `Permission` the type of its statements.
+2 and 3 go together: the platform admin in 3 is the user's role of 2. Who may give and take a role, and the table
+that shows it: `rolePolicy` of `@vonall/auth-policies`, `members-table` of the `@vonall/ui` registry.
+
+## The parts of a guard
 
 A guard has three optional parts, and every part given must hold:
 

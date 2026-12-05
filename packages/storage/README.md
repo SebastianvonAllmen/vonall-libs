@@ -17,10 +17,24 @@ export const storage = createFileStorage({
 
 storage.assertKeys(); // at start: refuse to run without a key
 
-const { id } = await storage.save(bytes);
+const { id } = await storage.save(bytes); // a Buffer or Uint8Array: new Uint8Array(await file.arrayBuffer())
 const content = await storage.read(id);
 await storage.remove(id);
 ```
+
+A file the caller can answer for throws a `StorageError` with a `code`; anything else (a full disk, a changed file, a
+missing key) is a plain `Error`:
+
+```ts
+try {
+	return ok(await storage.save(bytes));
+} catch (error) {
+	if (error instanceof StorageError && error.code !== "not-found") return err(error.message); // "refused" | "too-large"
+	throw error;
+}
+```
+
+`read` and `remove` throw `code: "not-found"` for an id without a file.
 
 | Option | |
 | --- | --- |
@@ -31,7 +45,9 @@ await storage.remove(id);
 | `extension` | default `.bin` |
 | `magic` | the first 4 bytes of a file, default `VFS1`; do not change it once files exist |
 
-A key is 32 bytes as 64 hex characters: `openssl rand -hex 32`.
+A key is 32 bytes as 64 hex characters: `openssl rand -hex 32`. With `keys` as a function, a build, a type check or
+a test that touches no file needs no key: do not make the variable required where those run, and call `assertKeys()`
+where the server starts (SvelteKit: `init` in `hooks.server.ts`), not at import.
 
 ## Rotating the key
 

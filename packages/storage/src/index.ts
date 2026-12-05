@@ -9,6 +9,21 @@ import { DEFAULT_MAGIC, HEADER_LENGTH, decrypt, encrypt, isEncrypted, type Stora
 
 export { decrypt, encrypt, isEncrypted, isPdf, parseStorageKey, DEFAULT_MAGIC, HEADER_LENGTH, type StorageKey } from "./encryption.js";
 
+/**
+ * What a caller can answer for: a file that was refused, or one that is not there. Everything else `save`, `read`
+ * and `remove` throw is a plain Error: a full disk, a file that was changed, a missing key.
+ */
+export class StorageError extends Error {
+	constructor(
+		/** "refused": the content check said no. "too-large": more than `maxBytes`. "not-found": no file with this id */
+		readonly code: "refused" | "too-large" | "not-found",
+		message: string,
+	) {
+		super(message);
+		this.name = "StorageError";
+	}
+}
+
 export type FileStorageOptions = {
 	/** The folder the files live in; created at the first write. */
 	dir: string;
@@ -105,9 +120,9 @@ export function createFileStorage(options: FileStorageOptions): FileStorage {
 
 		async save(input) {
 			const data = Buffer.isBuffer(input) ? input : Buffer.from(input);
-			if (data.byteLength > maxBytes) throw new Error(`File too large (more than ${Math.floor(maxBytes / 1024 / 1024)} MB)`);
+			if (data.byteLength > maxBytes) throw new StorageError("too-large", `File too large (more than ${Math.floor(maxBytes / 1024 / 1024)} MB)`);
 			const refused = refusal(data);
-			if (refused) throw new Error(refused);
+			if (refused) throw new StorageError("refused", refused);
 
 			const id = randomUUID();
 			const target = pathOf(id);
@@ -120,14 +135,24 @@ export function createFileStorage(options: FileStorageOptions): FileStorage {
 		},
 
 		// A file without the header is an error, never served as is
-		read: async (id) => decrypt(await readFile(pathOf(id)), id, keys(), magic),
+		async read(id) {
+			const target = pathOf(id);
+			let data: Buffer;
+			try {
+				data = await readFile(target);
+			} catch (error) {
+				if ((error as NodeJS.ErrnoException).code === "ENOENT") throw new StorageError("not-found", "File not found");
+				throw error;
+			}
+			return decrypt(data, id, keys(), magic);
+		},
 
 		async remove(id) {
 			const target = pathOf(id);
 			try {
 				await unlink(target);
 			} catch {
-				throw new Error("File not found");
+				throw new StorageError("not-found", "File not found");
 			}
 		},
 
