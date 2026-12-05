@@ -1,5 +1,11 @@
 # @vonall/edu-id
 
+## 0.1.1
+
+### Patch Changes
+
+- [#43](https://github.com/SebastianvonAllmen/vonall-libs/pull/43) [`fe30f17`](https://github.com/SebastianvonAllmen/vonall-libs/commit/fe30f178ce524e159b071eb4ad0ea3c841cd02c5) Thanks [@SebastianvonAllmen](https://github.com/SebastianvonAllmen)! - READMEs: the exports and options that were not named (`viaOf`, `guardRefusal`, `assertGuard`; `namespace`, `enforced()`; `pathOf`, `HEADER_LENGTH`, the `magic` argument; edu-ID's `alg`, `test`, `providerId`); auth's README no longer says the pages are still to come.
+
 ## 0.1.0
 
 ### Minor Changes
