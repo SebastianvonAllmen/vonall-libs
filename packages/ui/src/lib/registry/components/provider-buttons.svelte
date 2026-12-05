@@ -5,9 +5,9 @@
 <script lang="ts" module>
 	import type { Component } from "svelte";
 
-	export type Provider = {
-		/** What `onSelect` gets, e.g. better-auth's provider id */
-		id: string;
+	export type Provider<Id extends string = string> = {
+		/** What `onSelect` gets, e.g. better-auth's provider id. Typed as written: `"google" | "github"` */
+		id: Id;
 		/** The whole text of the button: "Continue with Google" */
 		label: string;
 		icon?: Component;
@@ -17,7 +17,7 @@
 	export const de: typeof en = { more: "Mehr anzeigen" };
 </script>
 
-<script lang="ts">
+<script lang="ts" generics="Id extends string">
 	import { Button } from "$lib/registry/ui/button/index.js";
 
 	let {
@@ -28,9 +28,9 @@
 		disabled = false,
 		labels = {},
 	}: {
-		providers: Provider[];
+		providers: Provider<Id>[];
 		/** Starts the login with the provider; the buttons stay disabled until it settles (the browser usually leaves) */
-		onSelect: (id: string) => void | Promise<void>;
+		onSelect: (id: Id) => void | Promise<void>;
 		/** How many providers show before "Show more". Default: all */
 		primary?: number;
 		/** Whether the others show too */
@@ -43,7 +43,7 @@
 	const shown = $derived(showAll ? providers : providers.slice(0, primary));
 
 	let busy = $state(false);
-	async function start(id: string) {
+	async function start(id: Id) {
 		busy = true;
 		try {
 			await onSelect(id);

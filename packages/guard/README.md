@@ -49,6 +49,8 @@ export const renameBoat = guardedCommand(
 	(input) => boatService.rename(input),
 );
 export const deleteUser = guardedCommand({ platformAdmin: true }, ID, (id) => userService.delete(id));
+// A command takes a File as it is (SvelteKit sends it along): no form needed for an upload
+export const uploadScan = guardedCommand(signedIn, z.object({ file: z.file().mime("application/pdf").max(25_000_000) }), ({ file }, access) => scanService.store(file, access.user.id));
 export const saveProfile = guardedForm({ check: (data, access) => self(data.userId, access) }, Profile, (data, issue) => …);
 ```
 

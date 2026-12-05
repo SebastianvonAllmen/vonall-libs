@@ -18,6 +18,8 @@
 		forgotSent: "If an account with this address exists, a link to set a new password is on its way.",
 		forgotFailed: "The link could not be sent.",
 		back: "Back to sign in",
+		showPassword: "Show password",
+		hidePassword: "Hide password",
 	};
 	export const de: typeof en = {
 		title: "Anmelden",
@@ -34,6 +36,8 @@
 		forgotSent: "Falls ein Konto mit dieser Adresse besteht, ist ein Link zum Setzen eines neuen Passworts unterwegs.",
 		forgotFailed: "Der Link konnte nicht gesendet werden.",
 		back: "Zurück zum Login",
+		showPassword: "Passwort anzeigen",
+		hidePassword: "Passwort verbergen",
 	};
 
 	/** What a sign-in came to: an error to show, a second factor still to give, or nothing: signed in */
@@ -42,7 +46,7 @@
 
 <script lang="ts">
 	import PasswordInput from "$lib/registry/components/password-input.svelte";
-	import TwoFactorVerifyForm, { type TwoFactorCode, en as twoFactorEn } from "$lib/registry/components/two-factor-verify-form.svelte";
+	import TwoFactorVerifyForm, { type TwoFactorCode, de as twoFactorDe, en as twoFactorEn } from "$lib/registry/components/two-factor-verify-form.svelte";
 	import { Button } from "$lib/registry/ui/button/index.js";
 	import * as Card from "$lib/registry/ui/card/index.js";
 	import { Input } from "$lib/registry/ui/input/index.js";
@@ -63,7 +67,7 @@
 		passwordOpen = $bindable(true),
 		emailPlaceholder,
 		labels = {},
-		twoFactorLabels = {},
+		twoFactorLabels,
 		class: className,
 	}: {
 		/** Signs in with email and password */
@@ -82,15 +86,18 @@
 		below?: Snippet;
 		/** An error the page arrived with, e.g. a provider login that failed (`?error=`) */
 		error?: string;
-		/** Whether email and password show. Bind it to keep them behind the providers' "Show more" */
+		/** Whether email and password show. Bind it to keep them behind the providers' "Show more"; without `providers` they always show */
 		passwordOpen?: boolean;
 		emailPlaceholder?: string;
 		labels?: Partial<typeof en>;
+		/** The texts of the second step. Default: German when `labels` is this piece's `de`, else English */
 		twoFactorLabels?: Partial<typeof twoFactorEn>;
 		class?: string;
 	} = $props();
 
 	const t = $derived({ ...en, ...labels });
+	const twoFactorTexts = $derived(twoFactorLabels ?? (labels === de ? twoFactorDe : {}));
+	const passwordShown = $derived(passwordOpen || !providers);
 
 	let step = $state<"login" | "two-factor" | "forgot">("login");
 	let email = $state("");
@@ -142,6 +149,8 @@
 
 	function show(next: typeof step) {
 		step = next;
+		// The error the page arrived with was about the login it replaced
+		tried = true;
 		ownError = "";
 	}
 </script>
@@ -156,7 +165,7 @@
 		</Card.Header>
 		<Card.Content>
 			{#if step === "two-factor" && verifyTwoFactor}
-				<TwoFactorVerifyForm verify={verifyTwoFactor} {onSuccess} onCancel={() => show("login")} labels={twoFactorLabels} />
+				<TwoFactorVerifyForm verify={verifyTwoFactor} {onSuccess} onCancel={() => show("login")} labels={twoFactorTexts} />
 			{:else if step === "forgot"}
 				<form onsubmit={submitForgot}>
 					<div class="grid gap-6">
@@ -186,7 +195,7 @@
 				<form onsubmit={submitLogin}>
 					<div class="grid gap-6">
 						{@render providers?.()}
-						{#if passwordOpen}
+						{#if passwordShown}
 							{#if providers}
 								<div class="relative text-center text-sm after:absolute after:inset-0 after:top-1/2 after:z-0 after:flex after:items-center after:border-t after:border-border">
 									<span class="relative z-10 bg-card px-2 text-muted-foreground">{t.or}</span>
@@ -198,21 +207,26 @@
 									<Input id="login-email" name="email" type="email" bind:value={email} placeholder={emailPlaceholder} required autocomplete="username" />
 								</div>
 								<div class="grid gap-3">
-									<div class="flex items-center">
-										<Label for="login-password">{t.password}</Label>
-										{#if requestPasswordReset}
-											<!-- Out of the Tab order: Tab goes from the email straight to the password -->
-											<button
-												type="button"
-												tabindex={-1}
-												onclick={() => show("forgot")}
-												class="ml-auto cursor-pointer border-0 bg-transparent p-0 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-											>
-												{t.forgot}
-											</button>
-										{/if}
-									</div>
-									<PasswordInput id="login-password" name="password" bind:value={password} required autocomplete="current-password" />
+									<Label for="login-password">{t.password}</Label>
+									<PasswordInput
+										id="login-password"
+										name="password"
+										bind:value={password}
+										required
+										autocomplete="current-password"
+										showLabel={t.showPassword}
+										hideLabel={t.hidePassword}
+									/>
+									{#if requestPasswordReset}
+										<!-- After the field: Tab goes from the email to the password, then here -->
+										<button
+											type="button"
+											onclick={() => show("forgot")}
+											class="-mt-1 cursor-pointer justify-self-end border-0 bg-transparent p-0 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+										>
+											{t.forgot}
+										</button>
+									{/if}
 								</div>
 								{#if notice}
 									<p class="text-center text-sm text-muted-foreground" role="status">{notice}</p>

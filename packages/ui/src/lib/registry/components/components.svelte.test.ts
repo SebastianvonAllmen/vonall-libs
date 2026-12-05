@@ -1,4 +1,4 @@
-import { flushSync, mount, unmount, type Component } from "svelte";
+import { createRawSnippet, flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import ImpersonationBanner from "./impersonation-banner.svelte";
 import LinkedAccounts from "./linked-accounts.svelte";
@@ -148,10 +148,27 @@ describe("login-form", () => {
 		expect(root.querySelector("[role=status]")?.textContent).toContain("If an account with this address exists");
 	});
 
-	it("keeps email and password away while passwordOpen is false, and speaks German with its labels", () => {
-		const root = render(LoginForm, { signIn: vi.fn(), onSuccess: vi.fn(), passwordOpen: false, labels: loginDe });
-		expect(root.querySelector("#login-email")).toBeNull();
+	it("keeps email and password behind the providers while passwordOpen is false, never without providers", () => {
+		const providers = createRawSnippet(() => ({ render: () => "<p>providers</p>" }));
+		const behind = render(LoginForm, { signIn: vi.fn(), onSuccess: vi.fn(), passwordOpen: false, providers });
+		expect(behind.querySelector("#login-email")).toBeNull();
+		const alone = render(LoginForm, { signIn: vi.fn(), onSuccess: vi.fn(), passwordOpen: false });
+		expect(alone.querySelector("#login-email")).not.toBeNull();
+	});
+
+	it("speaks German in both steps with its German labels", async () => {
+		const root = render(LoginForm, { signIn: async () => ({ twoFactor: true }), onSuccess: vi.fn(), verifyTwoFactor: vi.fn(), labels: loginDe });
 		expect(root.textContent).toContain("Anmelden");
+		expect(root.querySelector("button[aria-label='Passwort anzeigen']")).not.toBeNull();
+		await submit(root);
+		expect(root.textContent).toContain("Zwei-Faktor-Authentifizierung");
+	});
+
+	it("drops the page's error in the forgot-password step, which the keyboard reaches", async () => {
+		const root = render(LoginForm, { signIn: vi.fn(), onSuccess: vi.fn(), requestPasswordReset: vi.fn(), error: "The provider login failed." });
+		expect(button(root, "Forgot password?").tabIndex).toBe(0);
+		await click(button(root, "Forgot password?"));
+		expect(alert(root)).toBeUndefined();
 	});
 });
 
@@ -254,19 +271,20 @@ describe("linked-accounts", () => {
 	it("links what is not linked and unlinks what is", async () => {
 		const link = vi.fn(async () => undefined);
 		const unlink = vi.fn(async () => "Could not unlink");
-		const root = render(LinkedAccounts, { providers, linked: ["github"], hasPassword: true, link, unlink });
+		const root = render(LinkedAccounts, { providers, linked: [{ providerId: "github", id: "account-1" }], hasPassword: true, link, unlink });
 		await click(button(root, "Link"));
 		expect(link).toHaveBeenCalledWith("google");
 		await click(button(root, "Unlink"));
-		expect(unlink).toHaveBeenCalledWith("github");
+		expect(unlink).toHaveBeenCalledWith({ providerId: "github", id: "account-1" });
 		expect(alert(root)).toBe("Could not unlink");
 	});
 
 	it("keeps the only login of an account without a password", () => {
-		const root = render(LinkedAccounts, { providers, linked: ["github"], link: vi.fn(), unlink: vi.fn() });
+		const github = { providerId: "github", id: "account-1" };
+		const root = render(LinkedAccounts, { providers, linked: [github], link: vi.fn(), unlink: vi.fn() });
 		expect(button(root, "Unlink").disabled).toBe(true);
 		expect(root.textContent).toContain("Your only way to sign in");
-		const two = render(LinkedAccounts, { providers, linked: ["github", "google"], link: vi.fn(), unlink: vi.fn() });
+		const two = render(LinkedAccounts, { providers, linked: [github, { providerId: "google", id: "account-2" }], link: vi.fn(), unlink: vi.fn() });
 		expect(button(two, "Unlink").disabled).toBe(false);
 	});
 });

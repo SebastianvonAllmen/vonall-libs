@@ -1,0 +1,28 @@
+# vonall-libs
+
+> npm packages (`@vonall/<name>`, MIT, Node 24) with the parts of a SvelteKit 3 + PostgreSQL + better-auth app that are the same in every app. Each package's README is its whole documentation and ships in the package: in a project, read `node_modules/@vonall/<name>/README.md`, which matches the installed version.
+
+Every package has one `create…()` that takes explicit options (nothing is read from the environment), English and German UI strings, and no migrations of its own. `@vonall/ui` is not installed: its pieces are copied in with the shadcn-svelte CLI.
+
+## Packages
+
+- [@vonall/guard](https://raw.githubusercontent.com/SebastianvonAllmen/vonall-libs/main/packages/guard/README.md): Say who may call a remote function or open a page (signed in, a permission, an admin, a rule per call); a safe return path after login
+- [@vonall/row-security](https://raw.githubusercontent.com/SebastianvonAllmen/vonall-libs/main/packages/row-security/README.md): Make PostgreSQL itself keep a user to their rows (row-level security), with Drizzle or plain pg; the app's own restricted database login
+- [@vonall/storage](https://raw.githubusercontent.com/SebastianvonAllmen/vonall-libs/main/packages/storage/README.md): Store uploaded files encrypted on disk; rotate the key; refuse a file by its content
+- [@vonall/auth](https://raw.githubusercontent.com/SebastianvonAllmen/vonall-libs/main/packages/auth/README.md): Accounts with better-auth: sign-up modes, invitations, the account pages and settings tabs, admin, as one wired package
+- [@vonall/auth-policies](https://raw.githubusercontent.com/SebastianvonAllmen/vonall-libs/main/packages/auth-policies/README.md): The rules around a login as pure functions, for an app that wires better-auth itself: session lifetime, 2FA as a duty, admins by address, impersonation limits, login log entries
+- [@vonall/edu-id](https://raw.githubusercontent.com/SebastianvonAllmen/vonall-libs/main/packages/edu-id/README.md): SWITCH edu-ID as a login provider for better-auth
+- [@vonall/mail](https://raw.githubusercontent.com/SebastianvonAllmen/vonall-libs/main/packages/mail/README.md): Send mail over SMTP; an HTML mail layout rendered from Svelte
+- [@vonall/mcp](https://raw.githubusercontent.com/SebastianvonAllmen/vonall-libs/main/packages/mcp/README.md): Give AI assistants an MCP endpoint with tools, prompts and OAuth consent
+- [@vonall/shell](https://raw.githubusercontent.com/SebastianvonAllmen/vonall-libs/main/packages/shell/README.md): The app shell behind login: sidebar, mobile tabs, breadcrumbs
+- [@vonall/ui](https://raw.githubusercontent.com/SebastianvonAllmen/vonall-libs/main/packages/ui/README.md): Copy UI pieces into a shadcn-svelte project: login form, 2FA, sessions, linked accounts, impersonation banner, autosave forms, password field (a registry, not on npm)
+- [@vonall/base](https://raw.githubusercontent.com/SebastianvonAllmen/vonall-libs/main/packages/base/README.md): A structured logger, secrets from a file or the environment, fetch with retries, jobs that run once, errors with an id
+- [@vonall/messages](https://raw.githubusercontent.com/SebastianvonAllmen/vonall-libs/main/packages/messages/README.md): Hold a package's UI strings in English and German and take the app's locale
+- [@vonall/eslint-config](https://raw.githubusercontent.com/SebastianvonAllmen/vonall-libs/main/packages/eslint-config/README.md): Enforce the layers by lint: remote files export only guarded functions, queries live in repositories
+- [@vonall/ci](https://raw.githubusercontent.com/SebastianvonAllmen/vonall-libs/main/packages/ci/README.md): Run every CI step locally, release notes from the changelog, accepted vulnerabilities that expire; pipeline templates
+- [@vonall/deploy-kit](https://raw.githubusercontent.com/SebastianvonAllmen/vonall-libs/main/packages/deploy-kit/README.md): A server that deploys the newest reviewed release tag by itself; database dumps, encrypted backup, restore and a restore test
+
+## Optional
+
+- [Changelogs](https://raw.githubusercontent.com/SebastianvonAllmen/vonall-libs/main/packages/auth/CHANGELOG.md): one `CHANGELOG.md` per package, also in the installed package
+- [AGENTS.md](https://raw.githubusercontent.com/SebastianvonAllmen/vonall-libs/main/AGENTS.md): for work on the libraries themselves, not for using them

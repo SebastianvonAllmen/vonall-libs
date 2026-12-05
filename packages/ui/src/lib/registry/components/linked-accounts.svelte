@@ -26,10 +26,12 @@
 		failed: "Das hat nicht geklappt. Versuchen Sie es nochmals.",
 	};
 
-	export type LinkProvider = { id: string; name: string; icon?: Component };
+	export type LinkProvider<Id extends string = string> = { id: Id; name: string; icon?: Component };
+	/** A login the account is linked with: the provider, and the id `unlink` needs (better-auth: the account's `id`) */
+	export type LinkedAccount = { providerId: string; id: string };
 </script>
 
-<script lang="ts">
+<script lang="ts" generics="Id extends string">
 	import { Button } from "$lib/registry/ui/button/index.js";
 	import { Link2, Unlink } from "@lucide/svelte";
 
@@ -41,13 +43,13 @@
 		hasPassword = false,
 		labels = {},
 	}: {
-		providers: LinkProvider[];
-		/** The ids of the providers the account is linked with */
-		linked: string[];
+		providers: LinkProvider<Id>[];
+		/** The provider logins the account has; never the password login */
+		linked: LinkedAccount[];
 		/** Starts linking: the browser usually leaves for the provider. Returns the message of an error */
-		link: (id: string) => Promise<string | undefined | void>;
+		link: (id: Id) => Promise<string | undefined | void>;
 		/** Unlinks. Returns the message of an error; afterwards the page gives the new `linked` */
-		unlink: (id: string) => Promise<string | undefined | void>;
+		unlink: (account: LinkedAccount) => Promise<string | undefined | void>;
 		/** The account has a password: then the last provider may go too. Without one the last login stays */
 		hasPassword?: boolean;
 		labels?: Partial<typeof en>;
@@ -60,11 +62,11 @@
 	let busy = $state<string | null>(null);
 	let error = $state("");
 
-	async function run(id: string, call: (id: string) => Promise<string | undefined | void>) {
+	async function run(id: string, call: () => Promise<string | undefined | void>) {
 		busy = id;
 		error = "";
 		try {
-			error = (await call(id)) || "";
+			error = (await call()) || "";
 		} catch {
 			error = t.failed;
 		} finally {
@@ -85,7 +87,7 @@
 
 	<ul class="grid gap-4">
 		{#each providers as provider (provider.id)}
-			{@const isLinked = linked.includes(provider.id)}
+			{@const account = linked.find((one) => one.providerId === provider.id)}
 			<li class="flex items-center justify-between gap-4 rounded-lg border bg-muted/30 p-4">
 				<div class="flex min-w-0 items-center gap-4">
 					{#if provider.icon}
@@ -95,16 +97,16 @@
 					{/if}
 					<div class="min-w-0">
 						<p class="font-medium">{provider.name}</p>
-						<p class="text-xs text-muted-foreground">{isLinked ? (onlyLogin ? t.lastLogin : t.linked) : t.notLinked}</p>
+						<p class="text-xs text-muted-foreground">{account ? (onlyLogin ? t.lastLogin : t.linked) : t.notLinked}</p>
 					</div>
 				</div>
-				{#if isLinked}
-					<Button variant="outline" size="sm" disabled={busy !== null || onlyLogin} class="shrink-0 cursor-pointer text-destructive hover:text-destructive" onclick={() => run(provider.id, unlink)}>
+				{#if account}
+					<Button variant="outline" size="sm" disabled={busy !== null || onlyLogin} class="shrink-0 cursor-pointer text-destructive hover:text-destructive" onclick={() => run(provider.id, () => unlink(account))}>
 						<Unlink class="mr-2 size-4" />
 						{t.unlink}
 					</Button>
 				{:else}
-					<Button variant="outline" size="sm" disabled={busy !== null} class="shrink-0 cursor-pointer" onclick={() => run(provider.id, link)}>
+					<Button variant="outline" size="sm" disabled={busy !== null} class="shrink-0 cursor-pointer" onclick={() => run(provider.id, () => link(provider.id))}>
 						<Link2 class="mr-2 size-4" />
 						{t.link}
 					</Button>

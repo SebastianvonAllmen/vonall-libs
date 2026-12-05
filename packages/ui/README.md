@@ -33,8 +33,11 @@ A piece is one file, `<components>/<name>.svelte` or `<hooks>/<name>.svelte.ts`.
   form); the piece says something general instead.
 - **Texts are a `labels` prop.** English is the default; each piece exports `en` and `de` (formal "Sie", Swiss
   spelling), and `labels` takes any part of them: `labels={{ ...de, title: "Willkommen" }}`.
-- **Only the standard shadcn-svelte tokens** (`bg-card`, `text-muted-foreground`, `bg-destructive`, …): a piece looks
-  like the project it lands in.
+- **The standard shadcn-svelte tokens** (`bg-card`, `text-muted-foreground`, `bg-destructive`, …): a piece looks like
+  the project it lands in. Two exceptions: on/off states use Tailwind's `emerald` and `amber`, and the QR code is
+  black on white whatever the theme, so a phone can read it.
+- **The messages of an auth library are its own.** better-auth's `error.message` is English; for another language map
+  `error.code` to a text in the callback and return that.
 
 ## Login, with better-auth
 
@@ -47,6 +50,10 @@ A piece is one file, `<components>/<name>.svelte` or `<hooks>/<name>.svelte.ts`.
 
 	let { data } = $props(); // returnTo: a path of this app, checked on the server (safeReturnPath of @vonall/guard)
 	let passwordOpen = $state(false);
+	const logins = [
+		{ id: "google" as const, label: "Mit Google anmelden" },
+		{ id: "github" as const, label: "Mit GitHub anmelden" },
+	];
 </script>
 
 <LoginForm
@@ -67,7 +74,7 @@ A piece is one file, `<components>/<name>.svelte` or `<hooks>/<name>.svelte.ts`.
 >
 	{#snippet providers()}
 		<ProviderButtons
-			providers={[{ id: "google", label: "Mit Google anmelden" }, { id: "github", label: "Mit GitHub anmelden" }]}
+			providers={logins}
 			primary={1}
 			bind:showAll={passwordOpen}
 			onSelect={async (provider) => void (await authClient.signIn.social({ provider, callbackURL: data.returnTo }))}
@@ -78,36 +85,69 @@ A piece is one file, `<components>/<name>.svelte` or `<hooks>/<name>.svelte.ts`.
 ```
 
 `passwordOpen` bound to the providers' `showAll` keeps email and password behind "Show more"; leave both out and the
-whole form shows. Without `requestPasswordReset` there is no "Forgot password?", without `verifyTwoFactor` no second
-step.
+whole form shows, as it always does without the `providers` snippet. Without `requestPasswordReset` there is no
+"Forgot password?", without `verifyTwoFactor` no second step. `labels={de}` turns the second step German too;
+`twoFactorLabels` changes its texts. An `id` written `as const` reaches `onSelect` as that type, so better-auth takes
+it without a cast. "Trust this device" is not offered.
 
 ## The account's settings, with better-auth
 
-```svelte
-<TwoFactorCard
-	enabled={data.user.twoFactorEnabled}
-	enable={async (password) => {
-		const { data: setup, error } = await authClient.twoFactor.enable({ password });
-		return error ? { error: error.message ?? "Fehler" } : { totpURI: setup.totpURI, backupCodes: setup.backupCodes };
-	}}
-	confirm={async (code) => (await authClient.twoFactor.verifyTotp({ code })).error?.message}
-	disable={async (password) => (await authClient.twoFactor.disable({ password })).error?.message}
-	onChanged={() => invalidateAll()}
-/>
+```ts
+// +page.server.ts
+export const load = async ({ locals, request }) => {
+	const { headers } = request;
+	// better-auth lists sessions (and unlinks accounts) only for a fresh login: session.freshAge, a day by default
+	const sessions = await auth.api.listSessions({ headers }).catch((error) => {
+		if (isAPIError(error) && error.body?.code === "SESSION_NOT_FRESH") return null; // the page asks to sign in again
+		throw error;
+	});
+	const accounts = await auth.api.listUserAccounts({ headers });
+	return {
+		sessions: sessions?.map((s) => ({
+			// revokeSession takes the token. This browser's own never goes into page data: it has no button anyway
+			id: s.id === locals.session.id ? s.id : s.token,
+			current: s.id === locals.session.id,
+			userAgent: s.userAgent,
+			ipAddress: s.ipAddress,
+			lastActive: s.updatedAt,
+		})),
+		hasPassword: accounts.some((a) => a.providerId === "credential"),
+		linked: accounts.filter((a) => a.providerId !== "credential").map((a) => ({ id: a.id, providerId: a.providerId })),
+	};
+};
+```
 
-<SessionsList
-	sessions={data.sessions.map((s) => ({ id: s.token, current: s.token === data.session.token, userAgent: s.userAgent, ipAddress: s.ipAddress, lastActive: s.updatedAt }))}
-	revoke={async (token) => (await authClient.revokeSession({ token })).error?.message ?? void (await invalidateAll())}
-	revokeOthers={async () => (await authClient.revokeOtherSessions()).error?.message ?? void (await invalidateAll())}
-	locale="de-CH"
-/>
+```svelte
+<!-- For an account with a password: better-auth asks for it to switch 2FA on or off -->
+{#if data.hasPassword}
+	<TwoFactorCard
+		enabled={data.user.twoFactorEnabled}
+		enable={async (password) => {
+			const { data: setup, error } = await authClient.twoFactor.enable({ password });
+			if (error) return { error: error.message ?? "Fehler" };
+			return "totpURI" in setup ? { totpURI: setup.totpURI, backupCodes: setup.backupCodes } : { error: "Fehler" };
+		}}
+		confirm={async (code) => (await authClient.twoFactor.verifyTotp({ code })).error?.message}
+		disable={async (password) => (await authClient.twoFactor.disable({ password })).error?.message}
+		onChanged={() => refreshAll()}
+	/>
+{/if}
+
+{#if data.sessions}
+	<SessionsList
+		sessions={data.sessions}
+		revoke={async (token) => (await authClient.revokeSession({ token })).error?.message ?? void (await refreshAll())}
+		revokeOthers={async () => (await authClient.revokeOtherSessions()).error?.message ?? void (await refreshAll())}
+		locale="de-CH"
+	/>
+{/if}
 
 <LinkedAccounts
-	providers={[{ id: "google", name: "Google" }, { id: "github", name: "GitHub" }]}
-	linked={data.accounts.map((a) => a.providerId).filter((id) => id !== "credential")}
-	hasPassword={data.accounts.some((a) => a.providerId === "credential")}
+	providers={[{ id: "google" as const, name: "Google" }, { id: "github" as const, name: "GitHub" }]}
+	linked={data.linked}
+	hasPassword={data.hasPassword}
 	link={async (provider) => (await authClient.linkSocial({ provider, callbackURL: location.href })).error?.message}
-	unlink={async (providerId) => (await authClient.unlinkAccount({ providerId })).error?.message ?? void (await invalidateAll())}
+	unlink={async ({ id }) => (await authClient.unlinkAccount({ accountId: id })).error?.message ?? void (await refreshAll())}
 />
 
 <!-- In the root layout, above everything, while the session is an impersonation -->
@@ -116,8 +156,8 @@ step.
 {/if}
 ```
 
-The sessions come from the server (`auth.api.listSessions`); give the browser only the user's own. The banner is
-`h-8`: a layout that keeps it at the top counts that in.
+`refreshAll` is SvelteKit 3's (`$app/navigation`); before it, `invalidateAll`. The banner is `h-8`: a layout that
+keeps it at the top counts that in. The examples are checked against better-auth 1.7.
 
 ## Autosave
 

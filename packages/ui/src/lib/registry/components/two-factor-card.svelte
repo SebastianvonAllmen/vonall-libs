@@ -1,7 +1,8 @@
 <!--
 	The card of an account's second factor (TOTP): set it up with the password, scan the QR code or type the key,
-	save the backup codes, confirm with a first code; or switch it off with the password. It knows nothing of the
-	auth library: the callbacks do the calls and return the message of an error.
+	save the backup codes, confirm with a first code; or switch it off with the password. For an account that has a
+	password: show it to no other. It knows nothing of the auth library: the callbacks do the calls and return the
+	message of an error.
 -->
 <script lang="ts" module>
 	export const en = {
@@ -35,6 +36,8 @@
 		disable: "Switch off 2FA",
 		disableConfirm: "Switch off for good",
 		disabling: "Switching off …",
+		showPassword: "Show password",
+		hidePassword: "Hide password",
 	};
 	export const de: typeof en = {
 		title: "Zwei-Faktor-Authentifizierung (2FA)",
@@ -67,6 +70,8 @@
 		disable: "2FA deaktivieren",
 		disableConfirm: "Endgültig deaktivieren",
 		disabling: "Wird deaktiviert …",
+		showPassword: "Passwort anzeigen",
+		hidePassword: "Passwort verbergen",
 	};
 
 	/** What starting the setup gives: the otpauth: URI of the secret and the backup codes, or the message of an error */
@@ -184,7 +189,12 @@
 	}
 
 	async function copy(what: "secret" | "backup") {
-		await navigator.clipboard.writeText(what === "secret" ? secret : backupCodes.join("\n"));
+		try {
+			await navigator.clipboard.writeText(what === "secret" ? secret : backupCodes.join("\n"));
+		} catch {
+			// No clipboard (no permission, no https): the text is there to select
+			return;
+		}
 		copied = what;
 		setTimeout(() => (copied = null), 2000);
 	}
@@ -225,7 +235,7 @@
 				<form class="space-y-4 border-t pt-4" onsubmit={switchOff}>
 					<div class="space-y-2">
 						<Label for="two-factor-disable-password">{t.password}</Label>
-						<PasswordInput id="two-factor-disable-password" autocomplete="current-password" bind:value={password} class="max-w-md bg-muted/30" />
+						<PasswordInput id="two-factor-disable-password" autocomplete="current-password" bind:value={password} showLabel={t.showPassword} hideLabel={t.hidePassword} class="max-w-md bg-muted/30" />
 					</div>
 					{@render failure()}
 					<div class="flex gap-3">
@@ -238,6 +248,7 @@
 			{/if}
 		</div>
 	{:else if step === "setup"}
+		<p class="sr-only" role="status">{copied ? t.copied : ""}</p>
 		<div class="grid grid-cols-1 gap-8 pt-4 md:grid-cols-2">
 			<div class="flex flex-col items-center justify-center space-y-4 rounded-xl border border-dashed bg-muted/20 p-4 text-center">
 				<p class="text-xs font-semibold tracking-wider text-muted-foreground uppercase">{t.scanTitle}</p>
@@ -283,7 +294,6 @@
 								{/if}
 							</Button>
 						</div>
-						<p class="sr-only" role="status">{copied ? t.copied : ""}</p>
 					</div>
 				{/if}
 				<form class="space-y-3" onsubmit={finish} novalidate>
@@ -313,7 +323,7 @@
 			<p class="text-sm text-muted-foreground">{t.enableHint}</p>
 			<div class="space-y-2">
 				<Label for="two-factor-enable-password">{t.password}</Label>
-				<PasswordInput id="two-factor-enable-password" autocomplete="current-password" bind:value={password} class="max-w-md bg-muted/30" />
+				<PasswordInput id="two-factor-enable-password" autocomplete="current-password" bind:value={password} showLabel={t.showPassword} hideLabel={t.hidePassword} class="max-w-md bg-muted/30" />
 			</div>
 			{@render failure()}
 			<Button type="submit" disabled={busy} class="cursor-pointer">{busy ? t.starting : t.start}</Button>

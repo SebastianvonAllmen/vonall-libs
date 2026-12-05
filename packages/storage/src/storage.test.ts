@@ -2,7 +2,7 @@ import { mkdtemp, readFile, readdir, rename, rm, writeFile } from "node:fs/promi
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { HEADER_LENGTH, createFileStorage, decrypt, encrypt, isEncrypted, isPdf, parseStorageKey, type FileStorage } from "./index.js";
+import { HEADER_LENGTH, StorageError, createFileStorage, decrypt, encrypt, isEncrypted, isPdf, parseStorageKey, type FileStorage } from "./index.js";
 
 const KEY = parseStorageKey("00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff");
 const OTHER_KEY = parseStorageKey("ffeeddccbbaa99887766554433221100ffeeddccbbaa99887766554433221100", 2);
@@ -100,13 +100,15 @@ describe("the storage", () => {
 
 	it("refuses what the content check refuses, and writes nothing", async () => {
 		const before = (await readdir(dir)).length;
-		await expect(storage.save(Buffer.from("PK\x03\x04 not a pdf"))).rejects.toThrow("Only PDF files are allowed");
+		const refused = await storage.save(Buffer.from("PK\x03\x04 not a pdf")).catch((error: unknown) => error);
+		expect(refused).toBeInstanceOf(StorageError);
+		expect(refused).toMatchObject({ code: "refused", message: "Only PDF files are allowed" });
 		expect((await readdir(dir)).length).toBe(before);
 	});
 
 	it("refuses a file that is too large", async () => {
 		const small = createFileStorage({ dir, keys: [KEY], maxBytes: 10 });
-		await expect(small.save(PDF)).rejects.toThrow(/too large/);
+		await expect(small.save(PDF)).rejects.toMatchObject({ code: "too-large", message: expect.stringMatching(/too large/) });
 	});
 
 	it("refuses an id that is no UUID, so no path leaves the folder", async () => {
@@ -157,8 +159,8 @@ describe("the storage", () => {
 	it("deletes a file", async () => {
 		const saved = await storage.save(PDF);
 		await storage.remove(saved.id);
-		await expect(storage.read(saved.id)).rejects.toThrow();
-		await expect(storage.remove(saved.id)).rejects.toThrow("File not found");
+		await expect(storage.read(saved.id)).rejects.toMatchObject({ code: "not-found" });
+		await expect(storage.remove(saved.id)).rejects.toMatchObject({ code: "not-found", message: "File not found" });
 	});
 
 	it("reads its keys only when used, and assertKeys says what is wrong", () => {
