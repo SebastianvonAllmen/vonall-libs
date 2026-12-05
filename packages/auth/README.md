@@ -3,7 +3,6 @@
 Accounts for a Web App Factory Product: better-auth with the signup hooks (signup modes `invite`, `open`, `admin`;
 the first account is the admin, or the addresses of `ADMIN_EMAILS`), Einladungen, Konto, the three account mails, the `protected…`/`admin…` helpers for
 remote functions, the remote functions of accounts and Einladungen, the auth routes' `load`s; Admin as an option.
-The pages and the settings tabs follow in a later release.
 
 New remote functions take [`@vonall/guard`](../guard) instead of the `protected…`/`admin…` helpers: its guards know
 permissions and a rule per call, and send a signed-out call to the login and back. The helpers stay.

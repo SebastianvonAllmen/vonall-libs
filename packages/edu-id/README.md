@@ -19,7 +19,10 @@ genericOAuth({
 });
 ```
 
-The provider's id is `switch`, so the callback to register in the Resource Registry is
+Options beyond those shown: `alg` (default `ES256`; `RS256` for an RSA key), `test: true` for the test instance
+(`eduIdBaseUrl(test)` is its address), `scopes`, `providerId` and `fetch`.
+
+The provider's id is `switch` (`EDU_ID_PROVIDER_ID`; another with `providerId`), so the callback to register in the Resource Registry is
 `<origin>/api/auth/oauth2/callback/switch`. Scopes are `openid profile email` and `User.Read`; pass `scopes` for others.
 
 ## A person's ID at their organisation
