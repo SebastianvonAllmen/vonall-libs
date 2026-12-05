@@ -10,7 +10,7 @@ ADR 0005).
 | `@vonall/guard` | Guarded remote functions: every query, command and form says who may call it; page-load guards; safe login return paths. |
 | `@vonall/base` | Before the first feature: a structured logger, secrets from a file or the environment, retries with backoff, jobs, errors with an id. |
 | `@vonall/row-security` | Row-level security in PostgreSQL: a `pg` pool whose connections act as the user of the request, the SQL helpers for the policies, a test that finds unprotected tables. |
-| `@vonall/auth-policies` | The rules around a login as pure functions: session lifetime, 2FA as a duty, when an address is proven, admins by address, what an impersonating admin may do, logins as log entries. |
+| `@vonall/auth-policies` | The rules around a login as pure functions: session lifetime, 2FA as a duty, when an address is proven, admins by address, who gives and takes which role of a member, what an impersonating admin may do, logins as log entries. |
 | `@vonall/edu-id` | SWITCH edu-ID as a login for better-auth (`private_key_jwt`), and a person's unique ID at their organisation. |
 | `@vonall/storage` | Files on disk, encrypted and bound to their id; key rotation, a content check before anything is written. |
 | `@vonall/ci` | What a pipeline checks, as one command: every CI step locally, release notes from the changelog, accepted vulnerabilities that expire; pipeline templates. |
@@ -41,12 +41,12 @@ uses, styled by the Product's tokens.
 | Make PostgreSQL itself keep a user to their rows (row-level security), with Drizzle or plain pg; the app's own restricted database login | `@vonall/row-security` |
 | Store uploaded files encrypted on disk; rotate the key; refuse a file by its content | `@vonall/storage` |
 | Accounts with better-auth: sign-up modes, invitations, the account pages and settings tabs, admin, as one wired package | `@vonall/auth` |
-| The rules around a login as pure functions, for an app that wires better-auth itself: session lifetime, 2FA as a duty, admins by address, impersonation limits, login log entries | `@vonall/auth-policies` |
+| The rules around a login as pure functions, for an app that wires better-auth itself: session lifetime, 2FA as a duty, admins by address, roles of an organization's members, impersonation limits, login log entries | `@vonall/auth-policies` |
 | SWITCH edu-ID as a login provider for better-auth | `@vonall/edu-id` |
 | Send mail over SMTP; an HTML mail layout rendered from Svelte | `@vonall/mail` |
 | Give AI assistants an MCP endpoint with tools, prompts and OAuth consent | `@vonall/mcp` |
 | The app shell behind login: sidebar, mobile tabs, breadcrumbs | `@vonall/shell` |
-| Copy UI pieces into a shadcn-svelte project: login form, 2FA, sessions, linked accounts, impersonation banner, autosave forms, password field (a registry, not on npm) | `@vonall/ui` |
+| Copy UI pieces into a shadcn-svelte project: login form, 2FA, sessions, linked accounts, members and their roles, impersonation banner, autosave forms, password field (a registry, not on npm) | `@vonall/ui` |
 | A structured logger, secrets from a file or the environment, fetch with retries, jobs that run once, errors with an id | `@vonall/base` |
 | Hold a package's UI strings in English and German and take the app's locale | `@vonall/messages` |
 | Enforce the layers by lint: remote files export only guarded functions, queries live in repositories | `@vonall/eslint-config` |

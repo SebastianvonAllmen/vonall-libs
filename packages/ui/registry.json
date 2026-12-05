@@ -195,6 +195,24 @@
 					"type": "registry:component"
 				}
 			]
+		},
+		{
+			"name": "members-table",
+			"type": "registry:component",
+			"title": "Members table",
+			"description": "The members of an organization and their roles: each role a button that gives or takes it, and a button that removes the member.",
+			"dependencies": [
+				"@lucide/svelte"
+			],
+			"registryDependencies": [
+				"button"
+			],
+			"files": [
+				{
+					"path": "src/lib/registry/components/members-table.svelte",
+					"type": "registry:component"
+				}
+			]
 		}
 	]
 }

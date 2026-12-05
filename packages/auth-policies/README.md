@@ -45,6 +45,51 @@ page it claims to come from.
 
 A password sign-up with an admin's address proves nothing: grant the role once `emailProven` holds.
 
+## Who gives and takes which role
+
+For an app with roles, wherever they hang: on the user (better-auth's `admin` plugin, `user.role`) or on the
+membership in an organization (its `organization` plugin, `member.role`). The roles and what they permit stay the
+app's own (`createAccessControl`, `ac.newRole`); this is the rule around changing them. An app without roles needs
+none of it: see "No roles, roles on the user, roles in an organization" in `@vonall/guard`.
+
+```ts
+import { rolePolicy } from "@vonall/auth-policies";
+
+// owner is set where the organization is set up: never given or taken here, and an owner is not changed at all
+export const roles = rolePolicy({ grantable: ["admin", "editor", "viewer"] });
+// roles on the user, nothing protected: rolePolicy({ grantable: ["admin", "editor"], protectedRoles: [] })
+```
+
+```ts
+// One command gives the role when the person lacks it and takes it when they hold it. Here: roles in an organization
+export const toggleRole = guardedCommand(
+	{ permission: [{ userRoles: ["assign"] }, { userRoles: ["revoke"] }] }, // one of the two gets in; toggle() asks for the right one
+	z.object({ memberId: z.string(), role: z.string() }),
+	async ({ memberId, role }, access) => {
+		const member = await memberRepo.inOrganization(memberId, access.organizationId); // of the active organization, never another
+		if (!member) return forbidden({ refused: "check", check: "memberOfOrganization" });
+		const may = { assign: access.can({ userRoles: ["assign"] }), revoke: access.can({ userRoles: ["revoke"] }) };
+		const result = roles.toggle({ current: member.role, role, may });
+		if ("refused" in result) return forbidden({ refused: "check", check: result.refused });
+		await auth.api.updateMemberRole({ body: { memberId, role: result.roles, organizationId: member.organizationId }, headers: getRequestEvent().request.headers });
+		// roles on the user instead: auth.api.setRole({ body: { userId, role: result.roles }, headers })
+	},
+);
+```
+
+| | |
+| --- | --- |
+| `toggle({ current, role, may })` | `{ roles, change }` to save, or `{ refused, change }`: `"protected"`, `"not-allowed"` (the permission of this direction is missing), `"not-grantable"` |
+| `offered({ current, may })` | the roles someone may toggle on this person: what the UI shows as buttons (`members-table` of the `@vonall/ui` registry) |
+| `roleNames(role)` | better-auth's comma-separated `user.role` or `member.role`, or a list, as trimmed names without doubles |
+
+A role a person holds can always be taken away, also one the app no longer lists; only a grantable one is given.
+`protectedRoles` (default `["owner"]`) names the roles the app does not touch. Giving and taking are two permissions,
+so someone may add people to a role without being able to remove them from it. A person may end up with no role.
+
+Not in here: organizations themselves, invitations and the active organization are better-auth's; the tables are its
+`user`, `organization`, `member` and `invitation`.
+
 ## What an impersonating admin may do
 
 ```ts

@@ -136,5 +136,18 @@
 		],
 		"registryDependencies": [],
 		"relativeUrl": "impersonation-banner.json"
+	},
+	{
+		"name": "members-table",
+		"title": "Members table",
+		"type": "registry:component",
+		"description": "The members of an organization and their roles: each role a button that gives or takes it, and a button that removes the member.",
+		"dependencies": [
+			"@lucide/svelte"
+		],
+		"registryDependencies": [
+			"button"
+		],
+		"relativeUrl": "members-table.json"
 	}
 ]

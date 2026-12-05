@@ -2,6 +2,7 @@ import { createRawSnippet, flushSync, mount, unmount, type Component } from "sve
 import { afterEach, describe, expect, it, vi } from "vitest";
 import ImpersonationBanner from "./impersonation-banner.svelte";
 import LinkedAccounts from "./linked-accounts.svelte";
+import MembersTable from "./members-table.svelte";
 import LoginForm, { de as loginDe } from "./login-form.svelte";
 import ProviderButtons from "./provider-buttons.svelte";
 import SessionsList, { browserOf, deviceOf, systemOf } from "./sessions-list.svelte";
@@ -307,5 +308,39 @@ describe("impersonation-banner", () => {
 	it("does not repeat an address that is the name", () => {
 		const root = render(ImpersonationBanner, { user: { name: "ada@example.com", email: "ada@example.com" }, stop: vi.fn() });
 		expect(root.textContent).not.toContain("(ada@example.com)");
+	});
+});
+
+describe("members-table", () => {
+	const members = [
+		{ id: "m1", name: "Ada Lovelace", email: "ada@example.com", roles: ["owner"], self: true },
+		{ id: "m2", name: "Grace Hopper", email: "grace@example.com", roles: ["viewer"] },
+	];
+	const offered = (member: { roles: string[] }) => (member.roles.includes("owner") ? [] : ["editor", "viewer"]);
+
+	it("offers the roles that may be toggled, and shows the others as text", async () => {
+		const toggle = vi.fn(async () => "Not allowed");
+		const root = render(MembersTable, { members, toggle, offered, roleLabels: { editor: "Editor" } });
+		// The owner's role is no button
+		expect(root.querySelectorAll("button")).toHaveLength(2);
+		const give = root.querySelector<HTMLButtonElement>("button[aria-label='Give Grace Hopper the role Editor']")!;
+		expect(give.getAttribute("aria-pressed")).toBe("false");
+		expect(root.querySelector("button[aria-label='Take the role viewer from Grace Hopper']")?.getAttribute("aria-pressed")).toBe("true");
+		await click(give);
+		expect(toggle).toHaveBeenCalledWith(members[1], "editor");
+		expect(alert(root)).toBe("Not allowed");
+	});
+
+	it("removes a member where that is offered", async () => {
+		const remove = vi.fn(async () => undefined);
+		const root = render(MembersTable, { members, toggle: vi.fn(), offered: () => [], remove, removable: (member: { self?: boolean }) => !member.self });
+		const buttons = root.querySelectorAll<HTMLButtonElement>("button");
+		expect(buttons).toHaveLength(1);
+		await click(buttons[0]);
+		expect(remove).toHaveBeenCalledWith(members[1]);
+	});
+
+	it("says so when there is nobody", () => {
+		expect(render(MembersTable, { members: [], toggle: vi.fn(), offered: () => [] }).textContent).toContain("No members.");
 	});
 });

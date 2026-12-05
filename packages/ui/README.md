@@ -21,6 +21,7 @@ npx shadcn-svelte@latest add https://raw.githubusercontent.com/SebastianvonAllme
 | `sessions-list` | The devices an account is signed in on, with the buttons that end one session or all the others | components |
 | `linked-accounts` | The provider logins of an account, each with a button to link or unlink; the only login of an account without a password stays | components |
 | `impersonation-banner` | The bar that says an admin is acting as someone else, with the button that ends it | components |
+| `members-table` | The members of an organization and their roles: each role a button that gives or takes it, and a button that removes the member | components |
 
 A piece is one file, `<components>/<name>.svelte` or `<hooks>/<name>.svelte.ts`.
 
@@ -174,6 +175,29 @@ keeps it at the top counts that in. The examples are checked against better-auth
 	</form>
 </div>
 ```
+
+## Members and their roles
+
+```svelte
+<MembersTable
+	labels={de}
+	members={data.members.map((m) => ({ id: m.id, name: m.user.name, email: m.user.email, roles: roleNames(m.role), self: m.userId === data.user.id }))}
+	roleLabels={{ admin: "Administration", editor: "Redaktion", viewer: "Lesen" }}
+	offered={(member) => roles.offered({ current: member.roles, may: data.may })}
+	toggle={async (member, role) => {
+		await toggleRole({ memberId: member.id, role }); // the remote command decides again on the server
+	}}
+	remove={async (member) => (await authClient.organization.removeMember({ memberIdOrEmail: member.id })).error?.message}
+	removable={(member) => !member.self && !member.roles.includes("owner")}
+/>
+```
+
+`roles` is `rolePolicy({ grantable })` of `@vonall/auth-policies`, whose README has the command on the server; the
+access of a request from the membership is in `@vonall/guard`'s. `data.may` is `{ assign, revoke }`, what the person at the screen is
+permitted. A role that may not be toggled shows as text.
+
+The same table lists the app's users when the roles hang on the user: `members` from the user list, `toggle` calling
+the command that ends in `auth.api.setRole`, and `labels={{ ...de, title: "Benutzer", member: "Benutzer" }}`.
 
 ## Changing the registry
 
