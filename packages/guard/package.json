@@ -1,6 +1,6 @@
 {
 	"name": "@vonall/guard",
-	"version": "0.1.1",
+	"version": "0.1.2",
 	"description": "Guarded remote functions for a SvelteKit app: every query, command and form says who may call it (signed in, a permission, a platform admin, a rule per call), plus login redirects that only return to the app's own pages",
 	"license": "MIT",
 	"repository": {
