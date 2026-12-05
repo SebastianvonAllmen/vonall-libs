@@ -1,6 +1,6 @@
 {
 	"name": "@vonall/base",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"description": "What every server needs before its first feature: secrets from a file or the environment, a structured logger, retries with backoff, jobs that run once per process, errors with an id",
 	"license": "MIT",
 	"repository": {

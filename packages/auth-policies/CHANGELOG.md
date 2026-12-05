@@ -1,5 +1,13 @@
 # @vonall/auth-policies
 
+## 0.2.0
+
+### Minor Changes
+
+- [#43](https://github.com/SebastianvonAllmen/vonall-libs/pull/43) [`38976b7`](https://github.com/SebastianvonAllmen/vonall-libs/commit/38976b7fff98e5601d484bc754d0616c06805f6b) Thanks [@SebastianvonAllmen](https://github.com/SebastianvonAllmen)! - `accessLinks(ports)`: the link in a mail to someone whose account was made for them. Following it proves the address and sets the access up with a new password, a provider login (an invited account without a login of its own is merged into the account the login reached) or the password they already have; `state` says what its page shows. `resetPasswordTokens` reads better-auth's token for setting a password.
+
+- [#41](https://github.com/SebastianvonAllmen/vonall-libs/pull/41) [`25d8142`](https://github.com/SebastianvonAllmen/vonall-libs/commit/25d8142c04725f2af46d54e870aca298446b34f0) Thanks [@SebastianvonAllmen](https://github.com/SebastianvonAllmen)! - `rolePolicy({ grantable })`: who may give and take which role, of a user or of an organization's member (giving and taking are two permissions, a protected role such as owner is left alone, a role the app no longer lists can still be taken away), with `offered` for what the UI shows and `roleNames` to read better-auth's `user.role` or `member.role`. guard: the README shows `access` for an app without roles, with roles on the user, and with roles in an organization.
+
 ## 0.1.0
 
 ### Minor Changes

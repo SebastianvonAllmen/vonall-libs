@@ -1,5 +1,11 @@
 # @vonall/messages
 
+## 0.1.1
+
+### Patch Changes
+
+- [#41](https://github.com/SebastianvonAllmen/vonall-libs/pull/41) [`83274d5`](https://github.com/SebastianvonAllmen/vonall-libs/commit/83274d5c92d9e8ff5e641dbe6d4f19c4afe61513) Thanks [@SebastianvonAllmen](https://github.com/SebastianvonAllmen)! - The README shows how a Product configures the packages' strings and how a package defines its own.
+
 ## 0.1.0
 
 ### Minor Changes
