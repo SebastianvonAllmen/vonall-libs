@@ -1,5 +1,12 @@
 # @vonall/guard
 
+## 0.1.2
+
+### Patch Changes
+
+- Updated dependencies [[`7c2a3f3`](https://github.com/SebastianvonAllmen/vonall-libs/commit/7c2a3f3f1fee5320190aef44ecc2ab3a9fa1e3ca)]:
+  - @vonall/messages@0.2.0
+
 ## 0.1.1
 
 ### Patch Changes
