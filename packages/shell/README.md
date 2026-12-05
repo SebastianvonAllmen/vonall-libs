@@ -49,5 +49,5 @@ bar): it renders the markup, the shell still decides which tabs exist and which 
 The sidebar, both headers and the tab bar carry `print:hidden`, so a printed page is only the page. Strings in English and German:
 `configureShellMessages({ locale, overrides })`. The components ship their own copies of the shadcn-svelte sidebar,
 breadcrumb, dropdown menu, avatar, separator, tooltip and button, styled by the Product's tokens; its `app.css` adds
-`@source "../node_modules/@vonall/shell/dist"`. `mode-watcher` toggles light and dark; the Product's root layout keeps
+`@import "@vonall/shell/styles.css";` after `@import "tailwindcss";`, so Tailwind reads the components. `mode-watcher` toggles light and dark; the Product's root layout keeps
 its `<ModeWatcher>`.

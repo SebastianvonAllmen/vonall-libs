@@ -1,23 +1,25 @@
 # @vonall/messages
 
-`defineMessages({ en, de })` for the Libraries' strings: `{ m, configure }`. A Product calls each package's
-`configure…Messages({ locale: LOCALE, overrides })` once from the module its root layout imports; the package reads
-`m()`. `locale` is the app's BCP-47 tag ("de-CH"); anything but German means English. Reading before configuring
-throws in development and falls back to English elsewhere.
+`defineMessages({ en, de })` for the Libraries' strings: `{ m, configure }`. A Product calls
+`configureMessages({ locale: LOCALE })` once from the module its root layout imports; the packages read `m()`.
+`locale` is the app's BCP-47 tag ("de-CH"); anything but German means English. Reading before configuring throws in
+development and falls back to English elsewhere.
 
 ## In a Product
 
 ```ts
 // src/lib/messages.ts, imported by the root layout and by the server wiring
+import { configureMessages } from "@vonall/messages";
 import { configureAuthMessages } from "@vonall/auth";
-import { configureMailMessages } from "@vonall/mail";
 import { LOCALE } from "./config.js";
 
-configureAuthMessages({ locale: LOCALE, overrides: { resetTitle: "Neues Passwort" } }); // overrides: any of the package's keys
-configureMailMessages({ locale: LOCALE });
+configureMessages({ locale: LOCALE }); // every @vonall package at once
+configureAuthMessages({ overrides: { resetTitle: "Neues Passwort" } }); // other words for one package: any of its keys
 ```
 
-Every `@vonall` package with strings exports its `configure<Package>Messages`; its keys are the type of `overrides`.
+One call sets the language of all packages. A package's own `configure<Package>Messages` is only needed for
+`overrides`, or with `locale` for a language of its own. Add `@vonall/messages` to the Product's dependencies to
+import it.
 
 ## In a package
 

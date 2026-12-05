@@ -29,6 +29,9 @@ as children). Strings the layout owns ("Or use this link:", "Open <app>") come i
 | A sender with a name | `from: { name: "Blueprint", address: "noreply@example.org" }` |
 | A file with the mail | `send({ …, attachments: [{ filename, content, contentType }] })` |
 | A logo that shows everywhere | `createMailer({ inline: [{ filename, content, contentType, cid: "logo@app" }] })` and `<img src="cid:logo@app">` in the template: the picture is sent along only with mails that show it |
+| The app's colours in the mail | `<EmailLayout colors={{ primary: "#697d90" }}>`: any of `MAIL_COLORS` (`primary`, `primaryForeground`, `background`, `cardBackground`, `text`, `mutedText`, `border`), as hex: mail clients know no CSS variables |
+| A logo above the title | `{#snippet header()}<img src="cid:logo@app" alt="…" width="130">{/snippet}` inside `EmailLayout` |
+| Another footer than the app's name and link | `{#snippet footer(colors)}…{/snippet}`: it replaces both and gets the colours for its own links |
 | Why mail is off | `mailer.problem`, e.g. `"not set: SMTP_HOST, SMTP_PASSWORD"` |
 | Plain text written in an indented template literal | `unindent(text)` |
 

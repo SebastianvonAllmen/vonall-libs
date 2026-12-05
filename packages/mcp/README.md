@@ -43,7 +43,7 @@ export const mcp = createMcp({ auth: ctx, tools: [tool({ name, description, inpu
 - `agentRepo(ctx)`: `listConnected`, `hasAccess(userId, clientId)`, `hasAny(userId)`, `revoke`.
 - `MCP_PATH` (`/api/mcp`) is the one place the endpoint's path is written.
 - Strings in English and German: `configureMcpMessages({ locale, overrides })`. The components ship their own copies of
-  the shadcn-svelte button and card; the Product's `app.css` adds `@source "../node_modules/@vonall/mcp/dist"`.
+  the shadcn-svelte button and card; the Product's `app.css` adds `@import "@vonall/mcp/styles.css";` after `@import "tailwindcss";`.
 
 Connecting an assistant: Claude Code locally with `claude mcp add --transport http <slug> http://localhost:5173/api/mcp`;
 web clients need the public HTTPS address. The Agents tab lists the steps per client.
