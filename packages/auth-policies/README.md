@@ -31,7 +31,8 @@ if (twoFactor.required({ hasPassword, twoFactorEnabled, loginsWithoutTwoFactor }
 ```
 
 A user who only logs in through a provider is never asked. A remote function call is never let through, whatever
-page it claims to come from.
+page it claims to come from. `owes({ hasPassword, twoFactorEnabled })` says whether 2FA is this user's duty at all,
+`loginsLeft(loginsWithoutTwoFactor)` how many more logins without it they get: for the reminder on the page.
 
 ## Whose address is proven
 
@@ -146,6 +147,7 @@ const log = impersonationLog(); // an hour; give better-auth's `impersonationSes
 log.startEntry(session); // { event: "impersonation.start", sessionId, adminId, userId, expiresAt }, null for a login
 log.endEntry(session, ctx.path); // reason: "stopped" | "signed-out" | "expired" | "ended"
 log.ranOut(session); // true an hour after its start, even when better-auth moved the session's expiry
+log.runsOutAt(session); // that moment, as a Date
 ```
 
 ## Logins and account changes for the log
@@ -158,5 +160,6 @@ const entry = entryOf({ path: ctx.path, callerUserId, newSession, status, code, 
 if (entry) logger.info("Auth event", entry); // { event: "auth.login", outcome: "failed", reason: "INVALID_EMAIL_OR_PASSWORD", … }
 ```
 
-Succeeded or failed, with the user's id, never the email. `appAuthEntry` writes a change the app makes itself;
+Succeeded or failed, with the user's id, never the email. Options: `logins` and `changes` name more endpoints by
+path, `skip(call, outcome)` leaves a call to another log (a started impersonation has its own). `appAuthEntry` writes a change the app makes itself;
 `clientAddress(xForwardedFor)` reads the address the one reverse proxy in front saw.

@@ -62,7 +62,9 @@ use the new key, old files are read with the key their header names.
 ## The format
 
 `magic (4) | version (1) | key id (1) | nonce (12) | ciphertext | GCM tag (16)`, the file id as additional
-authenticated data. `encrypt`, `decrypt` and `isEncrypted` are exported for scripts that work on the files directly.
+authenticated data. `encrypt(data, id, key, magic?)`, `decrypt(data, id, keys, magic?)` and `isEncrypted(data, magic?)`
+are exported for scripts that work on the files directly, with `HEADER_LENGTH` (18) and `DEFAULT_MAGIC`;
+`storage.pathOf(id)` is where a file lies (it throws for an id that is no UUID).
 
 ## Not in here
 
