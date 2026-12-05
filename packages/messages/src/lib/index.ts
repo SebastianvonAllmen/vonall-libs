@@ -11,20 +11,46 @@ export function languageOf(locale: string): Language {
 	return locale.toLowerCase().split(/[-_]/)[0] === "de" ? "de" : "en";
 }
 
-export type Configure<T> = (options: { locale: string; overrides?: Partial<T> }) => void;
+/** `locale`: a language for this package alone; without it the one of `configureMessages` holds. */
+export type Configure<T> = (options: { locale?: string; overrides?: Partial<T> }) => void;
+
+// One place for the whole app, also when two versions of this package are installed side by side
+const SHARED = Symbol.for("@vonall/messages");
+type Shared = { language: Language | null };
+const shared = ((globalThis as { [SHARED]?: Shared })[SHARED] ??= { language: null });
+
+/**
+ * The language of every `@vonall` package at once: `configureMessages({ locale: LOCALE })`, in the module the root
+ * layout and the server wiring import. A package's own `configure…Messages({ overrides })` is then only for other
+ * words, or with `locale` for a language of its own.
+ */
+export function configureMessages(options: { locale: string }): void {
+	shared.language = languageOf(options.locale);
+}
 
 export function defineMessages<T extends Record<string, unknown>>(languages: { en: T; de: T }): { m: () => T; configure: Configure<T> } {
-	let current: T | null = null;
+	let own: Language | null = null;
+	let overrides: Partial<T> | undefined;
+	// Built once per language, not at every read
+	const built = new Map<string, T>();
+	const strings = (language: Language): T => {
+		let current = built.get(language);
+		if (!current) built.set(language, (current = overrides ? { ...languages[language], ...overrides } : languages[language]));
+		return current;
+	};
 	return {
 		m: () => {
-			if (current) return current;
+			const language = own ?? shared.language;
+			if (language) return strings(language);
 			if (typeof process !== "undefined" && process.env.NODE_ENV === "development") {
-				throw new Error("@vonall messages read before being configured: the app's messages module (configure…Messages({ locale })) has not run");
+				throw new Error("@vonall messages read before being configured: the app's messages module (configureMessages({ locale })) has not run");
 			}
 			return languages.en;
 		},
-		configure: ({ locale, overrides }) => {
-			current = { ...languages[languageOf(locale)], ...overrides };
+		configure: ({ locale, overrides: given }) => {
+			own = locale === undefined ? null : languageOf(locale);
+			overrides = given;
+			built.clear();
 		},
 	};
 }

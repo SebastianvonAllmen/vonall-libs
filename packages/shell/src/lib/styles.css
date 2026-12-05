@@ -1,0 +1,18 @@
+/*
+ * @vonall/shell for Tailwind 4: `@import "@vonall/shell/styles.css";` in the app's CSS, after `@import "tailwindcss";`.
+ * It makes Tailwind read this package's components, which use the app's own tokens, and brings the two layout
+ * classes they share. An app that defines `.panel` or `.section-kicker` later in its CSS wins.
+ */
+@source "./";
+
+@layer components {
+	/* A bordered surface for a section of a page */
+	.panel {
+		@apply rounded-xl border bg-card text-card-foreground shadow-xs;
+	}
+
+	/* A small uppercase label above a heading or a list */
+	.section-kicker {
+		@apply block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground;
+	}
+}

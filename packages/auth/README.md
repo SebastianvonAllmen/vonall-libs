@@ -144,9 +144,9 @@ takes `title` and a `loggedIn(einladung)` snippet for someone who already has an
 error lands on `/auth/login` (`?error=`). `createUser(ctx, email, name)` in `@vonall/auth/testing` takes a name.
 
 The components read `page.data` as the loads of this package fill it (`providers`, `mail`, `state`, `einladung`, `user`,
-`session`, `einladen`), use the `.panel` and `.section-kicker` classes of the Factory's `app.css`, and ship their own
-copies of the shadcn-svelte avatar, button, card, input, label and tabs; the Product's `app.css` adds
-`@source "../node_modules/@vonall/auth/dist"`.
+`session`, `einladen`), and ship their own copies of the shadcn-svelte avatar, button, card, input, label and tabs. The Product's `app.css` adds
+`@import "@vonall/auth/styles.css";` after `@import "tailwindcss";`: Tailwind then reads the components, and the
+`.panel` and `.section-kicker` classes they use come with it.
 
 The components read the page data of this package's loads through `authPageData("providers", …)` (typed `AuthPageData`;
 a missing key throws with the load to use), so a Product's own component beside them can do the same.
