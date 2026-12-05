@@ -1,0 +1,17 @@
+{
+	"$schema": "https://shadcn-svelte.com/schema/registry-item.json",
+	"name": "provider-buttons",
+	"title": "Provider buttons",
+	"type": "registry:component",
+	"description": "The buttons of the login providers; the first few always show, the others behind \"Show more\".",
+	"registryDependencies": [
+		"button"
+	],
+	"files": [
+		{
+			"content": "<!--\n\tThe buttons of the login providers (Google, GitHub, an organisation's own). The first `primary` are always\n\tthere; the others appear behind \"Show more\", so the login the app wants people to use stands alone.\n-->\n<script lang=\"ts\" module>\n\timport type { Component } from \"svelte\";\n\n\texport type Provider = {\n\t\t/** What `onSelect` gets, e.g. better-auth's provider id */\n\t\tid: string;\n\t\t/** The whole text of the button: \"Continue with Google\" */\n\t\tlabel: string;\n\t\ticon?: Component;\n\t};\n\n\texport const en = { more: \"Show more\" };\n\texport const de: typeof en = { more: \"Mehr anzeigen\" };\n</script>\n\n<script lang=\"ts\">\n\timport { Button } from \"$UI$/button/index.js\";\n\n\tlet {\n\t\tproviders,\n\t\tonSelect,\n\t\tprimary = providers.length,\n\t\tshowAll = $bindable(false),\n\t\tdisabled = false,\n\t\tlabels = {},\n\t}: {\n\t\tproviders: Provider[];\n\t\t/** Starts the login with the provider; the buttons stay disabled until it settles (the browser usually leaves) */\n\t\tonSelect: (id: string) => void | Promise<void>;\n\t\t/** How many providers show before \"Show more\". Default: all */\n\t\tprimary?: number;\n\t\t/** Whether the others show too */\n\t\tshowAll?: boolean;\n\t\tdisabled?: boolean;\n\t\tlabels?: Partial<typeof en>;\n\t} = $props();\n\n\tconst t = $derived({ ...en, ...labels });\n\tconst shown = $derived(showAll ? providers : providers.slice(0, primary));\n\n\tlet busy = $state(false);\n\tasync function start(id: string) {\n\t\tbusy = true;\n\t\ttry {\n\t\t\tawait onSelect(id);\n\t\t} finally {\n\t\t\tbusy = false;\n\t\t}\n\t}\n</script>\n\n<div class=\"flex flex-col gap-4\">\n\t{#each shown as provider (provider.id)}\n\t\t<Button type=\"button\" variant=\"outline\" class=\"w-full cursor-pointer\" disabled={busy || disabled} onclick={() => start(provider.id)}>\n\t\t\t{#if provider.icon}\n\t\t\t\t<provider.icon />\n\t\t\t{/if}\n\t\t\t{provider.label}\n\t\t</Button>\n\t{/each}\n\t{#if !showAll && primary < providers.length}\n\t\t<Button type=\"button\" variant=\"link\" class=\"h-auto cursor-pointer p-0 text-sm text-muted-foreground\" onclick={() => (showAll = true)}>\n\t\t\t{t.more}\n\t\t</Button>\n\t{/if}\n</div>\n",
+			"type": "registry:component",
+			"target": "provider-buttons.svelte"
+		}
+	]
+}

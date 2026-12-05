@@ -39,5 +39,102 @@
 			"input"
 		],
 		"relativeUrl": "password-input.json"
+	},
+	{
+		"name": "provider-buttons",
+		"title": "Provider buttons",
+		"type": "registry:component",
+		"description": "The buttons of the login providers; the first few always show, the others behind \"Show more\".",
+		"registryDependencies": [
+			"button"
+		],
+		"relativeUrl": "provider-buttons.json"
+	},
+	{
+		"name": "two-factor-verify-form",
+		"title": "Two-factor verify form",
+		"type": "registry:component",
+		"description": "The second step of a login: the code of the authenticator app, or a backup code when the phone is gone.",
+		"dependencies": [
+			"@lucide/svelte"
+		],
+		"registryDependencies": [
+			"button",
+			"input",
+			"label"
+		],
+		"relativeUrl": "two-factor-verify-form.json"
+	},
+	{
+		"name": "login-form",
+		"title": "Login form",
+		"type": "registry:component",
+		"description": "The login card: providers, email and password, \"forgot password\", and the second factor as its second step. Callbacks do the calls, so it fits any auth library.",
+		"dependencies": [
+			"@lucide/svelte"
+		],
+		"registryDependencies": [
+			"button",
+			"card",
+			"input",
+			"label",
+			"local:password-input",
+			"local:two-factor-verify-form"
+		],
+		"relativeUrl": "login-form.json"
+	},
+	{
+		"name": "two-factor-card",
+		"title": "Two-factor card",
+		"type": "registry:component",
+		"description": "Sets an account's second factor (TOTP) up or switches it off: the QR code drawn in the browser, the key to type by hand, all backup codes, a first code to confirm.",
+		"dependencies": [
+			"@lucide/svelte",
+			"uqr"
+		],
+		"registryDependencies": [
+			"button",
+			"input",
+			"label",
+			"local:password-input"
+		],
+		"relativeUrl": "two-factor-card.json"
+	},
+	{
+		"name": "sessions-list",
+		"title": "Sessions list",
+		"type": "registry:component",
+		"description": "The devices an account is signed in on: browser, system, last use, and the buttons that end one session or all the others.",
+		"dependencies": [
+			"@lucide/svelte"
+		],
+		"registryDependencies": [
+			"button"
+		],
+		"relativeUrl": "sessions-list.json"
+	},
+	{
+		"name": "linked-accounts",
+		"title": "Linked accounts",
+		"type": "registry:component",
+		"description": "The provider logins of an account with a button to link or unlink each; the only login of an account without a password stays.",
+		"dependencies": [
+			"@lucide/svelte"
+		],
+		"registryDependencies": [
+			"button"
+		],
+		"relativeUrl": "linked-accounts.json"
+	},
+	{
+		"name": "impersonation-banner",
+		"title": "Impersonation banner",
+		"type": "registry:component",
+		"description": "The bar that says an admin is acting as someone else, with the button that ends it.",
+		"dependencies": [
+			"@lucide/svelte"
+		],
+		"registryDependencies": [],
+		"relativeUrl": "impersonation-banner.json"
 	}
 ]

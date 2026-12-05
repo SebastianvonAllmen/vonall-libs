@@ -9,15 +9,29 @@
 			"title": "Autosave form",
 			"description": "An edit form that saves as it is filled in: shortly after typing stops, at once when a field is left, and when the form goes away with something still waiting.",
 			"registryDependencies": [],
-			"files": [{ "path": "src/lib/registry/hooks/autosave-form.svelte.ts", "type": "registry:hook" }]
+			"files": [
+				{
+					"path": "src/lib/registry/hooks/autosave-form.svelte.ts",
+					"type": "registry:hook"
+				}
+			]
 		},
 		{
 			"name": "autosave-footer",
 			"type": "registry:component",
 			"title": "Autosave footer",
 			"description": "The last row of an edit popover that saves by itself: what the saving is doing, and the button that closes it.",
-			"registryDependencies": ["button", "popover", "local:autosave-form"],
-			"files": [{ "path": "src/lib/registry/components/autosave-footer/autosave-footer.svelte", "type": "registry:component" }]
+			"registryDependencies": [
+				"button",
+				"popover",
+				"local:autosave-form"
+			],
+			"files": [
+				{
+					"path": "src/lib/registry/components/autosave-footer.svelte",
+					"type": "registry:component"
+				}
+			]
 		},
 		{
 			"name": "fill-form-once",
@@ -25,16 +39,162 @@
 			"title": "Fill form once",
 			"description": "Fills an edit form from the record it edits once per record, not again on every refresh, so a refresh never replaces what is being typed.",
 			"registryDependencies": [],
-			"files": [{ "path": "src/lib/registry/hooks/fill-form-once.svelte.ts", "type": "registry:hook" }]
+			"files": [
+				{
+					"path": "src/lib/registry/hooks/fill-form-once.svelte.ts",
+					"type": "registry:hook"
+				}
+			]
 		},
 		{
 			"name": "password-input",
 			"type": "registry:component",
 			"title": "Password input",
 			"description": "A password field whose text can be shown; the toggle stays out of the Tab order and keeps the caret in the field.",
-			"dependencies": ["@lucide/svelte"],
-			"registryDependencies": ["input"],
-			"files": [{ "path": "src/lib/registry/components/password-input/password-input.svelte", "type": "registry:component" }]
+			"dependencies": [
+				"@lucide/svelte"
+			],
+			"registryDependencies": [
+				"input"
+			],
+			"files": [
+				{
+					"path": "src/lib/registry/components/password-input.svelte",
+					"type": "registry:component"
+				}
+			]
+		},
+		{
+			"name": "provider-buttons",
+			"type": "registry:component",
+			"title": "Provider buttons",
+			"description": "The buttons of the login providers; the first few always show, the others behind \"Show more\".",
+			"registryDependencies": [
+				"button"
+			],
+			"files": [
+				{
+					"path": "src/lib/registry/components/provider-buttons.svelte",
+					"type": "registry:component"
+				}
+			]
+		},
+		{
+			"name": "two-factor-verify-form",
+			"type": "registry:component",
+			"title": "Two-factor verify form",
+			"description": "The second step of a login: the code of the authenticator app, or a backup code when the phone is gone.",
+			"dependencies": [
+				"@lucide/svelte"
+			],
+			"registryDependencies": [
+				"button",
+				"input",
+				"label"
+			],
+			"files": [
+				{
+					"path": "src/lib/registry/components/two-factor-verify-form.svelte",
+					"type": "registry:component"
+				}
+			]
+		},
+		{
+			"name": "login-form",
+			"type": "registry:component",
+			"title": "Login form",
+			"description": "The login card: providers, email and password, \"forgot password\", and the second factor as its second step. Callbacks do the calls, so it fits any auth library.",
+			"dependencies": [
+				"@lucide/svelte"
+			],
+			"registryDependencies": [
+				"button",
+				"card",
+				"input",
+				"label",
+				"local:password-input",
+				"local:two-factor-verify-form"
+			],
+			"files": [
+				{
+					"path": "src/lib/registry/components/login-form.svelte",
+					"type": "registry:component"
+				}
+			]
+		},
+		{
+			"name": "two-factor-card",
+			"type": "registry:component",
+			"title": "Two-factor card",
+			"description": "Sets an account's second factor (TOTP) up or switches it off: the QR code drawn in the browser, the key to type by hand, all backup codes, a first code to confirm.",
+			"dependencies": [
+				"@lucide/svelte",
+				"uqr"
+			],
+			"registryDependencies": [
+				"button",
+				"input",
+				"label",
+				"local:password-input"
+			],
+			"files": [
+				{
+					"path": "src/lib/registry/components/two-factor-card.svelte",
+					"type": "registry:component"
+				}
+			]
+		},
+		{
+			"name": "sessions-list",
+			"type": "registry:component",
+			"title": "Sessions list",
+			"description": "The devices an account is signed in on: browser, system, last use, and the buttons that end one session or all the others.",
+			"dependencies": [
+				"@lucide/svelte"
+			],
+			"registryDependencies": [
+				"button"
+			],
+			"files": [
+				{
+					"path": "src/lib/registry/components/sessions-list.svelte",
+					"type": "registry:component"
+				}
+			]
+		},
+		{
+			"name": "linked-accounts",
+			"type": "registry:component",
+			"title": "Linked accounts",
+			"description": "The provider logins of an account with a button to link or unlink each; the only login of an account without a password stays.",
+			"dependencies": [
+				"@lucide/svelte"
+			],
+			"registryDependencies": [
+				"button"
+			],
+			"files": [
+				{
+					"path": "src/lib/registry/components/linked-accounts.svelte",
+					"type": "registry:component"
+				}
+			]
+		},
+		{
+			"name": "impersonation-banner",
+			"type": "registry:component",
+			"title": "Impersonation banner",
+			"description": "The bar that says an admin is acting as someone else, with the button that ends it.",
+			"dependencies": [
+				"@lucide/svelte"
+			],
+			"registryDependencies": [],
+			"files": [
+				{
+					"path": "src/lib/registry/components/impersonation-banner.svelte",
+					"type": "registry:component"
+				}
+			]
 		}
 	]
 }
