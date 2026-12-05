@@ -172,6 +172,6 @@ call pass, without SvelteKit. Export a function's guard as a constant and test i
 
 | Import | Holds | Runs |
 | --- | --- | --- |
-| `@vonall/guard` | `signedIn`, `self`, `guardAllows`, `roleAccess`, `splitRoles`, `createReturnTo`, `configureGuardMessages`, the types | anywhere |
+| `@vonall/guard` | `signedIn`, `self`, `guardAllows`, `guardRefusal` (which part refused), `assertGuard`, `roleAccess`, `splitRoles`, `viaOf` (the remote function or route of a request, for a log), `createReturnTo`, `configureGuardMessages`, the types (`Guard`, `Access`, `GuardRefusal`) | anywhere |
 | `@vonall/guard/server` | `createGuards` | server |
 | `@vonall/guard/messages` | the strings (`en`, `de`) | anywhere |

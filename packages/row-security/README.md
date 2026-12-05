@@ -41,9 +41,13 @@ export const handle = ({ event, resolve }) =>
 | `current()` | the running context, `null` outside a request |
 | `missing(pool)` | at start: what the database lacks to restrict requests, or `null` |
 | `disable()` | turns the restriction off for this process (a development database without the role) |
+| `enforced()` | whether requests are restricted: false after `disable()`, for a status page |
 
 Outside `run` (start, sign-in, jobs, webhooks) queries run as the app's own database login, which the policies do
 not restrict.
+
+Options: `role`, `settings`, `probeTable` (a protected table, for `missing`), and `namespace`, the prefix of the
+settings on the connection (default `app`: `app.user_id`). Give `helperSql({ namespace })` the same one.
 
 At start, the app checks that the database can restrict requests:
 
