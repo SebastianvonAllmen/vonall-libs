@@ -6,3 +6,4 @@ export { impersonationPolicy, type ImpersonationPolicyOptions } from "./imperson
 export { appAuthEntry, authEvents, clientAddress, type AuthCall, type AuthEventEntry, type AuthEventName, type AuthEventsOptions, type LoginMethod } from "./events.js";
 export { IMPERSONATION_SIGN_OUT, IMPERSONATION_STOP, impersonationLog, type ImpersonationEndReason, type ImpersonationLogEntry, type ImpersonationLogOptions, type ImpersonationSession } from "./impersonationLog.js";
 export { rolePolicy, roleNames, type RoleChange, type RolePolicyOptions, type RoleRequest } from "./roles.js";
+export { accessLinks, resetPasswordTokens, type AccessLinkPorts, type AccessLinkState, type AccessLinks, type VerificationStore } from "./accessLink.js";

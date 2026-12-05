@@ -1,7 +1,8 @@
 # @vonall/auth-policies
 
-The rules around a login as pure functions. Nothing here reads a request, a database or the environment: the app's
-hooks and its better-auth options ask these and act on the answer. No dependencies.
+The rules around a login as functions without a dependency. Nothing here reads a request, a database or the
+environment: the app's hooks and its better-auth options ask these and act on the answer, and where a rule must
+read or write (the access link), the app hands it the functions that do.
 
 ## How long a login lasts
 
@@ -89,6 +90,42 @@ so someone may add people to a role without being able to remove them from it. A
 
 Not in here: organizations themselves, invitations and the active organization are better-auth's; the tables are its
 `user`, `organization`, `member` and `invitation`.
+
+## A link that sets an access up
+
+For an account that was made for someone: named by address as a signer, a reviewer, a guest. The mail to them
+carries a link; following it proves the address and sets the access up, in one of three ways. Until then the account
+is nobody's: somebody else may have signed up with the address before the mail went out.
+
+```ts
+import { accessLinks, resetPasswordTokens } from "@vonall/auth-policies";
+
+export const links = accessLinks({
+	// better-auth's token for setting a password: the mail's link is the one `requestPasswordReset` makes
+	...resetPasswordTokens(() => auth.$context),
+	account: (userId) => userRepo.accessOf(userId), // { email, emailVerified, logins: ["credential", "google"] } | null
+	confirmEmail: (userId) => userRepo.setEmailVerified(userId),
+	removeLogin: (userId) => userRepo.removePasswordTwoFactorAndSessions(userId),
+	passwordMatches: async (userId, password) => verifyPassword({ hash: await userRepo.passwordHash(userId), password }),
+	merge: (invitedId, intoId) => userRepo.mergeInto(invitedId, intoId), // the app's rows of the invited account move
+	sendLink: (userId) => inviteMail.sendAgain(userId),
+});
+```
+
+Every port acts as the app itself (with `@vonall/row-security`: inside `runAsSystem`): nobody is signed in yet.
+
+| The page of the link | |
+| --- | --- |
+| `state(token, forUserId?)` in its `load` | `"setup"` (show the three ways; `hasPassword` says whether the third is one), `"done"` (go to the login or the target), `"expired"` (offer a fresh link; `emailHint` is masked) |
+| A new password | better-auth's own `resetPassword({ token, newPassword })`, which uses the token up. In its `emailAndPassword.onPasswordReset`: for a user whose address was not proven, mark it proven and remove the second factor (whoever set it was not proven either); `revokeSessionsOnPasswordReset: true` |
+| A provider login | `claimForProviderLogin(token)`, keep the token in an httpOnly cookie, start the login; on the page it comes back to: `finishProviderLogin(token, locals.user.id)` |
+| The password they have | `confirmWithOwnPassword(token, password)` gives the address to sign in with |
+| "Send a new link" | `resend(userId)`; answer the same whatever it returns |
+
+A provider login may reach another account than the invited one (another address at the provider): the invited
+account, which by then has no login of its own, is merged into it. One that has a login is never merged.
+Put `forUserId` into the mail's link beside the token (`?for=<id>`), so a link that ran out can still offer a fresh
+one. Without `resetPasswordTokens`, `userOfToken` and `useUpToken` are any one-time token of the app's own.
 
 ## What an impersonating admin may do
 
