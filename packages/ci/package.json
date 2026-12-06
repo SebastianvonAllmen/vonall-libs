@@ -1,6 +1,6 @@
 {
 	"name": "@vonall/ci",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"description": "What a pipeline checks, as one command: every CI step locally with logs, release notes from the changelog, accepted vulnerabilities that must expire; plus pipeline templates for GitLab and GitHub",
 	"license": "MIT",
 	"repository": {

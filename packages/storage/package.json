@@ -1,6 +1,6 @@
 {
 	"name": "@vonall/storage",
-	"version": "0.2.0",
+	"version": "0.2.1",
 	"description": "Files on disk, encrypted: AES-256-GCM bound to the file id, key rotation by key id, a content check before anything is written",
 	"license": "MIT",
 	"repository": {

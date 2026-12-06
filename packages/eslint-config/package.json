@@ -1,6 +1,6 @@
 {
 	"name": "@vonall/eslint-config",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"description": "The architecture of a SvelteKit app as ESLint rules: .remote.ts files only export guarded remote functions, the database is queried in repositories, server code does not call remote functions",
 	"license": "MIT",
 	"repository": {
