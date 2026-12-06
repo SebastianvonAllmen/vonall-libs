@@ -1,6 +1,6 @@
 {
 	"name": "@vonall/messages",
-	"version": "0.2.0",
+	"version": "0.2.1",
 	"description": "defineMessages({ en, de }) for the Libraries' strings",
 	"license": "MIT",
 	"repository": {

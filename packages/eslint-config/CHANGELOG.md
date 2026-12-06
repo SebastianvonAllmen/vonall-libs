@@ -1,5 +1,11 @@
 # @vonall/eslint-config
 
+## 0.1.1
+
+### Patch Changes
+
+- [#46](https://github.com/SebastianvonAllmen/vonall-libs/pull/46) [`4bf0c6e`](https://github.com/SebastianvonAllmen/vonall-libs/commit/4bf0c6e044f1a6c72069076b0fd7155b05b826e9) Thanks [@SebastianvonAllmen](https://github.com/SebastianvonAllmen)! - Republished through npm trusted publishing, so the package carries a provenance statement. No code change.
+
 ## 0.1.0
 
 ### Minor Changes
