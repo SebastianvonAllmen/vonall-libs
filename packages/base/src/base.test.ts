@@ -4,11 +4,11 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createErrors } from "./errors.js";
 import { startJob } from "./jobs.js";
-import { createLogger, type LogEntry } from "./log.js";
+import { createLogger, type LogContext, type LogEntry } from "./log.js";
 import { backoffDelays, fetchWithRetry, isTransientStatus, retry, ServiceUnavailableError, type Attempt } from "./retry.js";
 import { readSecret, requireSecret } from "./secrets.js";
 
-function capture(options: { level?: LogEntry["level"] } = {}) {
+function capture(options: { level?: LogEntry["level"]; context?: () => LogContext | undefined } = {}) {
 	const entries: LogEntry[] = [];
 	return { entries, log: createLogger({ ...options, write: (entry) => entries.push(entry) }) };
 }
@@ -66,6 +66,32 @@ describe("createLogger", () => {
 		const loud = capture({ level: "debug" });
 		loud.log.debug("detail");
 		expect(loud.entries).toHaveLength(1);
+	});
+
+	it("adds the fields of `context` to every entry, over the call's own of the same name", () => {
+		let actor: LogContext | undefined = { actor: { userId: "u1", impersonatedBy: "a1" } };
+		const { entries, log } = capture({ context: () => actor });
+		log.info("Step finished", { contractId: 12, actor: "forged" });
+		log.warn("No context of its own");
+		actor = undefined;
+		log.info("Outside a request", { contractId: 13 });
+		log.info("Nothing at all");
+		expect(entries.map((e) => e.context)).toEqual([
+			{ contractId: 12, actor: { userId: "u1", impersonatedBy: "a1" } },
+			{ actor: { userId: "u1", impersonatedBy: "a1" } },
+			{ contractId: 13 },
+			undefined,
+		]);
+	});
+
+	it("still writes the entry when `context` throws", () => {
+		const { entries, log } = capture({
+			context: () => {
+				throw new Error("no store");
+			},
+		});
+		log.info("Started", { port: 3000 });
+		expect(entries[0].context).toEqual({ port: 3000 });
 	});
 
 	it("writes one JSON line per entry to the console by default", () => {
