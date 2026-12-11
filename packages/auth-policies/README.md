@@ -34,6 +34,34 @@ A user who only logs in through a provider is never asked. A remote function cal
 page it claims to come from. `owes({ hasPassword, twoFactorEnabled })` says whether 2FA is this user's duty at all,
 `loginsLeft(loginsWithoutTwoFactor)` how many more logins without it they get: for the reminder on the page.
 
+## A second factor for privileged roles
+
+Only some roles need a second factor at every login; everybody else logs in as before. It counts the app's TOTP, the
+identity provider's multi-factor login (edu-ID: `eduIdUsedMfa` of `@vonall/edu-id`) and logins through exempt providers.
+
+```ts
+import { secondFactorPolicy } from "@vonall/auth-policies";
+
+const secondFactor = secondFactorPolicy({
+	privilegedRoles: ["owner", "admin"],
+	exemptProviders: ["google"], // the provider answers for the account
+	pagePath: "/auth/second-factor",
+	alsoPages: ["/auth/two-factor-setup"],
+});
+
+// when a session is created: keep it on the session
+session.secondFactor = secondFactor.ofLogin({ path: ctx.path, providerId, idpMfa, replaces: caller?.secondFactor });
+
+// on every request: the roles as they are now, so a role granted later counts at once
+if (secondFactor.required({ roles, isPlatformAdmin, secondFactor: session.secondFactor, impersonating })) {
+	const verdict = secondFactor.whileRequired(request.method, url.pathname, isRemoteRequest);
+	// "allow": its pages, a provider login and its callback, the 2FA setup, the session, logging out
+}
+```
+
+`adminLoginChange({ path, callerUserId, impersonatedBy, body })` says whether a successful better-auth call was an
+admin changing somebody else's password or 2FA (during an impersonation, or through the admin endpoints): whom to tell.
+
 ## Whose address is proven
 
 | | |

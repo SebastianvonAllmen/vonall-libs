@@ -34,6 +34,22 @@ uniqueIdFromClaims(claims, "bfh.ch"); // "13696309@bfh.ch", or null
 Reads `swissEduIDLinkedAffiliationUniqueID`, `swissEduPersonUniqueID` and `eduPersonUniqueID`, as far as the Resource
 Registry releases them.
 
+## 2-step login
+
+edu-ID requires its 2-step login when the app asks for it as an essential `acr` claim, for one login at a time (so
+only some people, e.g. admins, need it). Whoever has no second factor yet is asked by edu-ID to set one up.
+
+```ts
+await authClient.signIn.social({ provider: "switch", callbackURL, additionalParams: eduIdMfaParams() });
+
+// on the server, when the login's session is created: the ID token better-auth stored in the account
+eduIdUsedMfa(account.idToken); // true: its acr is EDU_ID_MFA_ACR and it is at most 10 minutes old
+```
+
+Check `eduIdUsedMfa` on the server whatever the browser asked for: the parameter only asks. It reads the token without
+checking its signature, so give it the one from the token endpoint (`account.idToken`), never one from a browser.
+`acr_values` alone would not enforce anything; do not send it with `eduIdMfaParams()`.
+
 ## Without better-auth
 
 `clientAssertion({ clientId, kid, privateKey, audience })` signs the JWT (ES256, valid a minute, its own `jti`);
