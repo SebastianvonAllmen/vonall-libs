@@ -1,5 +1,11 @@
 # @vonall/edu-id
 
+## 0.2.0
+
+### Minor Changes
+
+- [#51](https://github.com/SebastianvonAllmen/vonall-libs/pull/51) [`511dde9`](https://github.com/SebastianvonAllmen/vonall-libs/commit/511dde9cab3e82a78d6ec5609f524fa2cd28a2d7) Thanks [@SebastianvonAllmen](https://github.com/SebastianvonAllmen)! - `secondFactorPolicy`: a second factor for privileged roles only (TOTP, the provider's MFA, or an exempt provider), `adminLoginChange`: an admin changed somebody else's password or 2FA; edu-ID: `eduIdMfaParams()` requires the 2-step login for one login, `eduIdUsedMfa(idToken)` checks it
+
 ## 0.1.2
 
 ### Patch Changes

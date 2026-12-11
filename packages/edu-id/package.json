@@ -1,6 +1,6 @@
 {
 	"name": "@vonall/edu-id",
-	"version": "0.1.2",
+	"version": "0.2.0",
 	"description": "SWITCH edu-ID as a login for better-auth: the provider entry with private_key_jwt at the token endpoint, and a person's unique ID at their organisation from the claims",
 	"license": "MIT",
 	"repository": {
