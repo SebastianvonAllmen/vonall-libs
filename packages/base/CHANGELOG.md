@@ -1,5 +1,11 @@
 # @vonall/base
 
+## 0.2.0
+
+### Minor Changes
+
+- [#49](https://github.com/SebastianvonAllmen/vonall-libs/pull/49) [`6c79faf`](https://github.com/SebastianvonAllmen/vonall-libs/commit/6c79faf39491d6d5e1a1748256e8b8bd57feed1e) Thanks [@SebastianvonAllmen](https://github.com/SebastianvonAllmen)! - `createLogger` takes `context`: fields added to every entry, such as who the current request acts for.
+
 ## 0.1.2
 
 ### Patch Changes
