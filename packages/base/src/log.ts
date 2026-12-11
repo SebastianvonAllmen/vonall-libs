@@ -32,7 +32,21 @@ export type LoggerOptions = {
 	level?: LogLevel;
 	/** Where the entries go instead of the console: a test's array, another transport. */
 	write?: (entry: LogEntry) => void;
+	/**
+	 * Fields added to the context of every entry, asked for each time one is written: who the current request acts
+	 * for, read from the app's `AsyncLocalStorage`. They win over the call's own fields of the same name. Undefined
+	 * (outside a request) adds nothing; a function that throws adds nothing either, the entry is still written.
+	 */
+	context?: () => LogContext | undefined;
 };
+
+function ambientOf(context: LoggerOptions["context"]): LogContext | undefined {
+	try {
+		return context?.();
+	} catch {
+		return undefined;
+	}
+}
 
 const ORDER: Record<LogLevel, number> = { debug: 0, info: 1, warn: 2, error: 3 };
 
@@ -69,10 +83,12 @@ export function createLogger(options: LoggerOptions = {}): Logger {
 
 	function log(level: LogLevel, message: string, context?: LogContext, error?: unknown, id?: string) {
 		if (ORDER[level] < lowest) return;
+		const ambient = ambientOf(options.context);
+		const all = ambient ? { ...context, ...ambient } : context;
 		write({
 			level,
 			message,
-			...(context ? { context } : {}),
+			...(all ? { context: all } : {}),
 			...(error !== undefined && error !== null ? { error: serializeError(error) } : {}),
 			...(id ? { id } : {}),
 			timestamp: new Date().toISOString(),

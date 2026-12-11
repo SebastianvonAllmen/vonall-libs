@@ -25,6 +25,32 @@ One JSON object per line in production (`level`, `message`, `context`, `error` w
 `timestamp`), readable lines when `pretty`. `debug` is left out unless `level: "debug"` or `pretty`. The `Logger`
 type is what every `@vonall` package takes as its `log` option.
 
+| Option | Default | |
+| --- | --- | --- |
+| `pretty` | `false` | readable, coloured lines instead of JSON |
+| `level` | `"debug"` when pretty, else `"info"` | the lowest level written |
+| `write` | the console | where entries go instead: a test's array, another transport |
+| `context` | none | `() => LogContext \| undefined`, asked for every entry; its fields are added to the entry's context and win over the call's own of the same name. Undefined adds nothing, and so does a function that throws |
+
+`context` puts who a request acts for on every line it logs, without passing it to each call. The logger knows
+nothing of requests: the app keeps them in an `AsyncLocalStorage`, which exists only on the server. A logger that
+pages import too must not import `node:async_hooks`, so it reads through a function the server sets at start:
+
+```ts
+// $lib/logger.ts, imported by pages and server
+let actorFields: () => LogContext | undefined = () => undefined;
+export const setLogContext = (fields: () => LogContext | undefined) => (actorFields = fields);
+export const logger = createLogger({ pretty: dev, context: () => actorFields() });
+
+// hooks.server.ts
+const requestActor = new AsyncLocalStorage<{ userId: string; impersonatedBy?: string }>();
+setLogContext(() => {
+	const actor = requestActor.getStore();
+	return actor && { actor };
+});
+export const handle = ({ event, resolve }) => requestActor.run({ userId, impersonatedBy }, () => resolve(event));
+```
+
 ## Secrets
 
 ```ts
