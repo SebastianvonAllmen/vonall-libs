@@ -7,3 +7,5 @@ export { appAuthEntry, authEvents, clientAddress, type AuthCall, type AuthEventE
 export { IMPERSONATION_SIGN_OUT, IMPERSONATION_STOP, impersonationLog, type ImpersonationEndReason, type ImpersonationLogEntry, type ImpersonationLogOptions, type ImpersonationSession } from "./impersonationLog.js";
 export { rolePolicy, roleNames, type RoleChange, type RolePolicyOptions, type RoleRequest } from "./roles.js";
 export { accessLinks, resetPasswordTokens, type AccessLinkPorts, type AccessLinkState, type AccessLinks, type VerificationStore } from "./accessLink.js";
+export { secondFactorPolicy, type LoginEvidence, type SecondFactor, type SecondFactorPolicy, type SecondFactorPolicyOptions } from "./secondFactor.js";
+export { adminLoginChange, type AdminChangeCall, type AdminLoginChange } from "./adminChange.js";
