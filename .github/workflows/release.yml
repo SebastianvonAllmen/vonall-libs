@@ -2,8 +2,9 @@ name: Release
 
 # Merging to main with changesets present opens (or updates) the "Version Packages" pull request; merging that one
 # builds every package and publishes the bumped ones to npm (`pnpm release`), then creates the GitHub releases.
-# Setup: the repository secret NPM_TOKEN (a granular token with publish rights on @vonall only), until every package
-# has trusted publishing configured on npmjs.com; then id-token below is what publishes.
+# Publishing uses npm trusted publishing (id-token below), no npm token. The job runs only on main and in the
+# "release" environment, whose deployment policy allows main alone; each package's trusted publisher on npmjs.com
+# names that environment, so a changed copy of this workflow on another branch cannot publish.
 on:
   push:
     branches: [main]
@@ -20,6 +21,8 @@ permissions:
 jobs:
   release:
     name: Version or publish
+    if: github.ref == 'refs/heads/main'
+    environment: release
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -35,6 +38,3 @@ jobs:
           publish-script: pnpm release
           commit-message: "chore: version packages"
           pr-title: "chore: version packages"
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
