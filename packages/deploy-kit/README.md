@@ -19,7 +19,7 @@ npx @vonall/deploy-kit check    # in CI: fails when one was changed in the repos
 
 | File | What it does |
 | --- | --- |
-| `scripts/deploy.sh` | Deploys the newest release tag; logs to `var/logs/deploy/` |
+| `scripts/deploy.sh` | Deploys the newest release tag; logs to `var/logs/deploy/` and the journal |
 | `scripts/install-deploy-timer.sh` | Runs it every five minutes: systemd timer (user or system), else cron |
 | `scripts/restore.sh <archive> <age key>` | Puts a backup back: database and files |
 | `scripts/backup-restore-test.sh` | The round trip, for CI |
@@ -56,6 +56,10 @@ scripts/install-deploy-timer.sh       # DRY_RUN=1 shows what it would install
 ```
 
 From then on a release is a tag: `git tag v1.4.0 && git push --tags`. `scripts/deploy.sh` by hand deploys at once.
+
+Every line of `var/logs/deploy/` also goes to the host's journal through `logger`, tagged `<NAME>-deploy` (`deploy`
+without a `NAME`), `ERROR` lines with priority `err`: `journalctl -t boat-log-deploy`. A host that ships its journal
+(Promtail, Alloy, Vector) ships the deploys with it. Without `logger` only the file is written.
 
 What it refuses, with an `ERROR` line in `var/logs/deploy/`:
 

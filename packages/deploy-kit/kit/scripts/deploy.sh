@@ -8,7 +8,8 @@
 # pulls the pinned images and restarts what changed. Does nothing on plain commits of the branch: the tag is the
 # deploy decision. Only a tag whose commit is on the branch is deployed, so nothing reaches the server that did
 # not go through a review; and only one that continues the deployed one, so nothing goes back to older code. A
-# pre-release (v1.2.0-rc1) is no release. Logs to var/logs/deploy/YYYY-MM-DD.log.
+# pre-release (v1.2.0-rc1) is no release. Logs to var/logs/deploy/YYYY-MM-DD.log and to the journal
+# (journalctl -t <NAME>-deploy).
 #
 # deploy-kit.conf (optional): DEPLOY_BRANCH (main), DB_BACKUP_SERVICE (db-backup), BACKUP_SERVICE (backup),
 # BACKUP_CONF (daily.conf).
@@ -26,11 +27,29 @@ RELEASE='^v[0-9]+\.[0-9]+\.[0-9]+$'
 
 LOG_DIR=var/logs/deploy
 mkdir -p "$LOG_DIR"
+# Every line also goes to the host's journal (and from there to wherever the host ships it), tagged
+# <NAME>-deploy, ERROR lines with priority err: journalctl -t <NAME>-deploy
+JOURNAL_TAG="${NAME:+$NAME-}deploy"
+journal() {
+	command -v logger >/dev/null 2>&1 || return 0
+	local priority=user.info
+	[[ "$1" == ERROR* ]] && priority=user.err
+	logger -t "$JOURNAL_TAG" -p "$priority" -- "$1" 2>/dev/null || true
+}
 log() {
 	local line
 	line="$(date -Is) $*"
 	echo "$line" >>"$LOG_DIR/$(date +%F).log"
+	journal "$*"
 	[[ -t 1 ]] && echo "$line" || true
+}
+# The output of `docker compose up`, line by line
+log_compose() {
+	local line
+	while IFS= read -r line; do
+		echo "$(date -Is) compose: $line" >>"$LOG_DIR/$(date +%F).log"
+		journal "compose: $line"
+	done <<<"$1"
 }
 # What stays wrong run after run is logged once, and again when it changes
 log_once() {
@@ -122,12 +141,12 @@ if ! docker compose pull -q; then
 	exit 1
 fi
 if ! UP="$(docker compose up -d --remove-orphans --quiet-pull 2>&1)"; then
-	echo "$UP" | sed "s/^/$(date -Is) compose: /" >>"$LOG_DIR/$(date +%F).log"
+	log_compose "$UP"
 	# The checkout stays on the tag, as the containers that did start are its: the next run tries again
 	log "ERROR starting $NEWEST failed (above): $(docker compose ps --format '{{.Service}}={{.State}}' 2>/dev/null | tr '\n' ' ')"
 	exit 1
 fi
-[[ -z "$UP" ]] || echo "$UP" | sed "s/^/$(date -Is) compose: /" >>"$LOG_DIR/$(date +%F).log"
+[[ -z "$UP" ]] || log_compose "$UP"
 echo "$NEWEST" >var/deployed-tag
 : >var/deploy-last-error
 docker image prune -f >/dev/null 2>&1 || true
