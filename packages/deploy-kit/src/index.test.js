@@ -75,7 +75,9 @@ describe("deploy.sh", () => {
 			join(bin, "docker"),
 			`#!/usr/bin/env bash
 echo "$*" >>"$DOCKER_LOG"
-if [[ -n "\${STUB_FAIL:-}" && "$*" =~ $STUB_FAIL ]]; then exit 1; fi
+if [[ -n "\${STUB_FAIL:-}" && "$*" =~ $STUB_FAIL ]]; then echo "stub: $* failed" >&2; exit 1; fi
+if [[ "$1" == info ]]; then echo /var/lib/docker; fi
+if [[ "$1 $2" == "image prune" ]]; then touch "$STUB_PRUNED"; printf 'Deleted Images:\\nuntagged: app:v0\\n\\nTotal reclaimed space: 10.7GB\\n'; fi
 if [[ "$1 $2" == "compose ps" && "$*" == *"--status running"* ]]; then
 	for service in \${STUB_RUNNING:-}; do [[ "\${@: -1}" == "$service" ]] && echo "id-of-$service"; done
 fi
@@ -84,6 +86,22 @@ exit 0
 `,
 		);
 		chmodSync(join(bin, "docker"), 0o755);
+		// A df with Docker's data and the checkout on two filesystems, 100 GB free each unless told; Docker's has
+		// STUB_DOCKER_FREE_KB_PRUNED free once the images were pruned
+		writeFileSync(
+			join(bin, "df"),
+			`#!/usr/bin/env bash
+if [[ "\${@: -1}" == /var/lib/docker ]]; then
+	mount=/var/lib/docker free=\${STUB_DOCKER_FREE_KB:-104857600}
+	[[ -e "$STUB_PRUNED" ]] && free=\${STUB_DOCKER_FREE_KB_PRUNED:-$free}
+else
+	mount="/srv/my app" free=\${STUB_FREE_KB:-104857600}
+fi
+echo "Filesystem 1024-blocks Used Available Capacity Mounted on"
+echo "/dev/stub 209715200 0 $free 50% $mount"
+`,
+		);
+		chmodSync(join(bin, "df"), 0o755);
 		// A logger that writes down what would go to the journal
 		writeFileSync(join(bin, "logger"), `#!/usr/bin/env bash\necho "$*" >>"$JOURNAL_LOG"\n`);
 		chmodSync(join(bin, "logger"), 0o755);
@@ -119,6 +137,7 @@ exit 0
 				PATH: `${bin}:${process.env.PATH}`,
 				DOCKER_LOG: join(dir, "docker.log"),
 				JOURNAL_LOG: join(dir, "journal.log"),
+				STUB_PRUNED: join(dir, "pruned"),
 				...env,
 			},
 			encoding: "utf8",
@@ -283,6 +302,75 @@ exit 0
 		expect(result.log).toContain("ERROR pulling the images of v1.1.0 failed: going back to v1.0.0");
 		expect(readFileSync(join(server, "compose.yml"), "utf8")).toContain("# v1.0.0");
 		expect(deploy(RUNNING)).toMatchObject({ status: 0, deployed: "v1.1.0" });
+	});
+
+	it("removes the images no container uses after a deploy, and only then", () => {
+		release("v1.0.0");
+		const first = deploy();
+		expect(first.docker).toContain("image prune -a -f");
+		expect(first.docker).not.toMatch(/volume|system|container|\brm\b/);
+		expect(first.log).toContain("Removed the images no container uses (10.7GB freed), now 100.0 GB free on /srv/my app, 100.0 GB free on /var/lib/docker");
+
+		release("v1.1.0");
+		rmSync(join(dir, "docker.log"));
+		const failed = deploy({ ...RUNNING, STUB_FAIL: "compose up" });
+		expect(failed.status).toBe(1);
+		expect(failed.docker).not.toContain("image prune");
+		expect(failed.log).toContain("compose: stub: compose up -d --remove-orphans --quiet-pull failed");
+		expect(failed.log).toMatch(/ERROR starting v1\.1\.0 failed \(above\): web=running Disk: 100\.0 GB free on \/srv\/my app/);
+	});
+
+	it("says why pulling failed and how much disk there is", () => {
+		release("v1.0.0");
+		const result = deploy({ STUB_FAIL: "compose pull" });
+		expect(result.log).toContain("compose: stub: compose pull -q failed");
+		expect(result.log).toContain("going back to none (main). Disk: 100.0 GB free on /srv/my app, 100.0 GB free on /var/lib/docker");
+	});
+
+	it("removes unused images first when the disk is low, and touches nothing when that is not enough", () => {
+		release("v1.0.0");
+		const freed = deploy({ STUB_DOCKER_FREE_KB: String(1024 * 1024), STUB_DOCKER_FREE_KB_PRUNED: String(10 * 1024 * 1024) });
+		expect(freed).toMatchObject({ status: 0, deployed: "v1.0.0" });
+		expect(freed.log).toContain("Low on disk: removed the images no container uses (10.7GB freed), now 100.0 GB free on /srv/my app, 10.0 GB free on /var/lib/docker");
+		expect(freed.docker.indexOf("image prune -a -f")).toBeLessThan(freed.docker.indexOf("compose pull"));
+
+		release("v1.1.0");
+		rmSync(join(dir, "pruned"));
+		rmSync(join(dir, "docker.log"));
+		const full = deploy({ ...RUNNING, STUB_DOCKER_FREE_KB: String(1024 * 1024) });
+		expect(full).toMatchObject({ status: 1, deployed: "v1.0.0" });
+		expect(full.log).toContain("ERROR not deploying v1.1.0: 1.0 GB free on /var/lib/docker, less than DEPLOY_MIN_FREE_GB=3 also after removing the images no container uses");
+		expect(full.journal).toContain("-p user.err -- ERROR not deploying v1.1.0: 1.0 GB free");
+		expect(full.docker).toContain("image prune -a -f");
+		expect(full.docker).not.toMatch(/exec|compose pull|compose up/);
+		expect(readFileSync(join(server, "compose.yml"), "utf8")).toContain("# v1.0.0");
+		// Said once, not every five minutes
+		expect(deploy({ ...RUNNING, STUB_DOCKER_FREE_KB: String(1024 * 1024) }).log.match(/ERROR not deploying v1\.1\.0/g)).toHaveLength(1);
+
+		// The checkout's filesystem counts too: the logs and the backup archives go there
+		const checkout = deploy({ ...RUNNING, STUB_FREE_KB: String(512 * 1024) });
+		expect(checkout).toMatchObject({ status: 1, deployed: "v1.0.0" });
+		expect(checkout.log).toContain("ERROR not deploying v1.1.0: 0.5 GB free on /srv/my app, less than");
+
+		expect(deploy(RUNNING)).toMatchObject({ status: 0, deployed: "v1.1.0" });
+	});
+
+	it("reads DEPLOY_MIN_FREE_GB from deploy-kit.conf; 0 turns the check off", () => {
+		release("v1.0.0");
+		writeFileSync(join(server, "deploy-kit.conf"), "DEPLOY_MIN_FREE_GB=200\n");
+		const refused = deploy();
+		expect(refused).toMatchObject({ status: 1, deployed: null });
+		expect(refused.log).toContain("100.0 GB free on /srv/my app, 100.0 GB free on /var/lib/docker, less than DEPLOY_MIN_FREE_GB=200");
+
+		writeFileSync(join(server, "deploy-kit.conf"), "DEPLOY_MIN_FREE_GB=2.5\n");
+		expect(deploy().log).toContain("ERROR not deploying v1.0.0: DEPLOY_MIN_FREE_GB=2.5 in deploy-kit.conf is not a whole number of GB");
+
+		writeFileSync(join(server, "deploy-kit.conf"), "DEPLOY_MIN_FREE_GB=0\n");
+		rmSync(join(dir, "docker.log"));
+		const off = deploy({ STUB_FREE_KB: "0", STUB_DOCKER_FREE_KB: "0" });
+		expect(off).toMatchObject({ status: 0, deployed: "v1.0.0" });
+		expect(off.log).not.toContain("Low on disk");
+		expect(off.docker.match(/image prune/g)).toHaveLength(1);
 	});
 
 	it("reads the branch and the services from deploy-kit.conf", () => {

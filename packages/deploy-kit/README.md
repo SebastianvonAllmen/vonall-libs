@@ -42,6 +42,7 @@ NAME=boat-log                    # the timer is boat-log-deploy.timer; needed by
 # DB_BACKUP_SERVICE=db-backup
 # BACKUP_SERVICE=backup
 # BACKUP_CONF=daily.conf         # the archive taken before an update, and by the test
+# DEPLOY_MIN_FREE_GB=3           # free space a deploy needs (whole GB); 0 turns the check off
 # STORAGE_SERVICE=init-storage   # mounts the storage volume as root
 # STORAGE_PATH=/app/storage
 # STORAGE_MODE=777
@@ -68,11 +69,23 @@ What it refuses, with an `ERROR` line in `var/logs/deploy/`:
 - a checkout with local changes
 - an update without a backup: the backup failed, or the backup services do not run. Only the very first deploy goes
   without one. When the release that repairs the backup services must go out: `DEPLOY_WITHOUT_BACKUP=1 scripts/deploy.sh`
+- an update with too little disk: less than `DEPLOY_MIN_FREE_GB` free where Docker keeps its data or on the
+  checkout's filesystem, also after removing the images no container uses. Nothing is pulled, backed up or restarted;
+  it deploys on the next run once there is room
+
+A full disk takes the stack down with the deploy: the database cannot write its lock file, does not get healthy, and
+`up` fails. So before a deploy, with less than `DEPLOY_MIN_FREE_GB` (3) free, it removes the images no container uses
+(`docker image prune -a`) and checks again. 3 GB holds a release's new images, the backup before the update and room
+for the database to write. After every deploy it removes the images no container uses as well, so old releases do
+not pile up. An image of a stopped or only created container (a one-shot service such as `migrate`) stays;
+containers and volumes are never removed. It prunes for the whole host, so other projects' unused images go too.
+When pulling or starting fails, the log says how much is free.
 
 When the images cannot be pulled it goes back to what was checked out. When starting fails, it says so and tries
 again on the next run, with the backup it took (for an hour).
 
-A rollback is a new release: revert on the branch and tag a higher version.
+A rollback is a new release: revert on the branch and tag a higher version. Its images are pulled again, the old
+ones are not kept on the server.
 
 `restore.sh` and the round trip read `DB_USER` and `DB_NAME` from `.env` without running the file. A restore happens
 in one transaction, and unpacks the archive under `var/`, so that needs the archive's size there once more.
