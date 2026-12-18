@@ -1,5 +1,11 @@
 # @vonall/deploy-kit
 
+## 0.1.2
+
+### Patch Changes
+
+- [#53](https://github.com/SebastianvonAllmen/vonall-libs/pull/53) [`3423e89`](https://github.com/SebastianvonAllmen/vonall-libs/commit/3423e895cbfb51e3795405b36ab083cdfd3299b0) Thanks [@SebastianvonAllmen](https://github.com/SebastianvonAllmen)! - `deploy.sh` also logs every line to the host's journal (`journalctl -t <NAME>-deploy`, errors with priority `err`); run `npx @vonall/deploy-kit sync`.
+
 ## 0.1.1
 
 ### Patch Changes
