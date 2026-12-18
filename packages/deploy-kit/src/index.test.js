@@ -84,6 +84,9 @@ exit 0
 `,
 		);
 		chmodSync(join(bin, "docker"), 0o755);
+		// A logger that writes down what would go to the journal
+		writeFileSync(join(bin, "logger"), `#!/usr/bin/env bash\necho "$*" >>"$JOURNAL_LOG"\n`);
+		chmodSync(join(bin, "logger"), 0o755);
 
 		git(dir, "init", "-q", "--bare", "-b", "main", origin);
 		git(dir, "clone", "-q", origin, dev);
@@ -110,14 +113,22 @@ exit 0
 	/** @param {Record<string, string>} [env] */
 	function deploy(env = {}) {
 		const result = spawnSync("bash", [join(server, "scripts/deploy.sh")], {
-			env: { ...process.env, ...GIT_ENV, PATH: `${bin}:${process.env.PATH}`, DOCKER_LOG: join(dir, "docker.log"), ...env },
+			env: {
+				...process.env,
+				...GIT_ENV,
+				PATH: `${bin}:${process.env.PATH}`,
+				DOCKER_LOG: join(dir, "docker.log"),
+				JOURNAL_LOG: join(dir, "journal.log"),
+				...env,
+			},
 			encoding: "utf8",
 		});
 		const logDir = join(server, "var/logs/deploy");
 		const log = existsSync(logDir) ? readdirSync(logDir).map((f) => readFileSync(join(logDir, f), "utf8")).join("") : "";
 		const docker = existsSync(join(dir, "docker.log")) ? readFileSync(join(dir, "docker.log"), "utf8") : "";
 		const deployed = existsSync(join(server, "var/deployed-tag")) ? readFileSync(join(server, "var/deployed-tag"), "utf8").trim() : null;
-		return { status: result.status, log, docker, deployed };
+		const journal = existsSync(join(dir, "journal.log")) ? readFileSync(join(dir, "journal.log"), "utf8") : "";
+		return { status: result.status, log, docker, deployed, journal };
 	}
 
 	const RUNNING = { STUB_RUNNING: "db-backup backup" };
@@ -141,6 +152,20 @@ exit 0
 
 		rmSync(join(dir, "docker.log"));
 		expect(deploy()).toMatchObject({ status: 0, docker: "" });
+	});
+
+	it("writes every line to the journal too, errors with priority err", () => {
+		release("v1.0.0");
+		const first = deploy();
+		expect(first.journal).toContain("-t deploy -p user.info -- Deploying v1.0.0 (currently none)");
+		expect(first.journal).toContain("-p user.info -- Deployed v1.0.0: web=running");
+		release("v1.0.1");
+		const refused = deploy();
+		expect(refused.journal).toContain("-p user.err -- ERROR not deploying v1.0.1");
+
+		writeFileSync(join(server, "deploy-kit.conf"), "NAME=boat-log\n");
+		release("v1.0.2");
+		expect(deploy({ DEPLOY_WITHOUT_BACKUP: "1" }).journal).toContain("-t boat-log-deploy -p user.info -- Deploying v1.0.2");
 	});
 
 	it("takes a backup first when the backup services run, and does not deploy when it fails", () => {
