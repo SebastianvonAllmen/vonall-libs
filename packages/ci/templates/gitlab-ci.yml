@@ -20,6 +20,12 @@ variables:
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
     - if: '$CI_COMMIT_TAG =~ /^v?\d+\.\d+\.\d+$/'
 
+# A release is a protected tag vX.Y.Z on a commit of the default branch. Protect the tags `v*` in the project
+# (Settings → Repository → Protected tags), otherwise no tag releases
+.release:
+  rules: &release_rules
+    - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/ && $CI_COMMIT_REF_PROTECTED == "true"'
+
 .node_setup:
   image: node:24-slim # yours: the Node version of package.json's engines
   before_script:
@@ -70,12 +76,28 @@ dependency_scan:
   script:
     - trivy fs --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --show-suppressed --ignorefile .trivyignore.yaml pnpm-lock.yaml
 
+# The tagged commit must be on the default branch: a tag on another branch fails here, before an image is built
+release_tag_on_main:
+  stage: test
+  image: alpine:3.21
+  variables:
+    GIT_DEPTH: 0
+  rules: *release_rules
+  script:
+    - apk add --no-cache git
+    - git fetch --quiet origin "$CI_DEFAULT_BRANCH"
+    - |
+      if git merge-base --is-ancestor "$CI_COMMIT_SHA" FETCH_HEAD; then
+        echo "OK $CI_COMMIT_TAG ($CI_COMMIT_SHORT_SHA) is on $CI_DEFAULT_BRANCH"
+      else
+        echo "FAIL $CI_COMMIT_TAG ($CI_COMMIT_SHORT_SHA) is not on $CI_DEFAULT_BRANCH"; exit 1
+      fi
+
 # The release notes before anything is built: a tag without its changelog section fails here
 release_notes:
   extends: .node_setup
   stage: test
-  rules:
-    - if: '$CI_COMMIT_TAG =~ /^v?\d+\.\d+\.\d+$/'
+  rules: *release_rules
   script:
     - pnpm exec vonall-ci release-notes "$CI_COMMIT_TAG" --out release_notes.md
   artifacts:
@@ -87,8 +109,7 @@ build_image:
   image: docker:28
   services:
     - docker:28-dind
-  rules:
-    - if: '$CI_COMMIT_TAG =~ /^v?\d+\.\d+\.\d+$/'
+  rules: *release_rules
   script:
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
     - docker build -t "$IMAGE_TAG" .
@@ -103,8 +124,7 @@ create_release:
     - job: release_notes
       artifacts: true
     - build_image
-  rules:
-    - if: '$CI_COMMIT_TAG =~ /^v?\d+\.\d+\.\d+$/'
+  rules: *release_rules
   script:
     - echo "Release $CI_COMMIT_TAG"
   release:
