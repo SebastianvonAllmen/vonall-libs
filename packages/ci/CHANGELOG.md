@@ -1,5 +1,11 @@
 # @vonall/ci
 
+## 0.1.2
+
+### Patch Changes
+
+- [#57](https://github.com/SebastianvonAllmen/vonall-libs/pull/57) [`3da079a`](https://github.com/SebastianvonAllmen/vonall-libs/commit/3da079aa0e85bbe2c88f664af48d841f8847a8a4) Thanks [@SebastianvonAllmen](https://github.com/SebastianvonAllmen)! - `templates/gitlab-ci.yml`: an image and a release are only built from a protected tag `vX.Y.Z` on the default branch (job `release_tag_on_main`). Protect the tags `v*` in the project, and copy the job and the `.release` rules into a pipeline made from the template.
+
 ## 0.1.1
 
 ### Patch Changes
